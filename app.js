@@ -83,6 +83,7 @@
   /* product image: real photo if one was added in Tickets, else a clean render of a screen assembly */
   function safeImg(u){ u = String(u || ''); return /^data:image\/(png|jpe?g|webp|gif);base64,[A-Za-z0-9+\/=]+$/.test(u) ? u : ''; }
   function photo(i){ var p = S.photos || {}; return safeImg((p.i && p.i[i.id]) || (p.g && p.g[kind(i)])); }
+  function photoBack(i){ var p = S.photos || {}; return safeImg(p.g && p.g[kind(i) + '_b']); }
   function island(m){ return /iPhone (1[5-9]|2\d)|iPhone Air|14 Pro/.test(m) && !/1[67]e/.test(m); }
   function partArt(m){
     var big = /Pro Max|Plus/.test(m), mini = /mini/.test(m), w = big ? 100 : mini ? 80 : 92, h = big ? 182 : mini ? 160 : 174, x = 100 - w / 2, y = (196 - h) / 2, rx = mini ? 13 : 16, cx = x + w / 2;
@@ -392,12 +393,12 @@
     var bul = k === 'oled' ? ['Flexible OLED panel with deep blacks and rich color', 'Thin and bright', 'Screen and touch come assembled'] : k === 'hard' ? ['OLED color and deep blacks', 'Rigid panel, a little thicker than Soft OLED', 'Costs less than Soft OLED', 'Screen and touch come assembled'] : ['LCD with the touch layer built in', 'Good brightness at a budget price', 'Screen and touch come assembled'];
     var el = document.createElement('div'); el.className = 'scrim center'; detail = el; el.dataset.id = id;
     el.innerHTML = '<div class="pd" role="dialog" aria-modal="true" aria-labelledby="pd-h"><button class="x" data-close aria-label="Close">×</button><div class="pdg">' +
-      '<div class="zoom" id="pd-z">' + pic(i) + '</div>' +
+      (function(){ var f = photo(i), bk = photoBack(i); if (!f || !bk) return '<div class="zoom" id="pd-z">' + pic(i) + '</div>'; return '<div class="pdl"><div class="zoom" id="pd-z">' + pic(i) + '</div><div class="pdth" role="group" aria-label="Photos">' + [[f, 'Front'], [bk, 'Back']].map(function(x, n){ return '<button type="button" data-pdimg="' + n + '" aria-label="' + x[1] + '" aria-pressed="' + (n === 0) + '"><img src="' + esc(x[0]) + '" alt=""></button>'; }).join('') + '</div></div>'; })() +
       '<div class="pdi"><div class="q ' + k + '">' + QUAL(k) + '</div><h2 id="pd-h">' + esc(title(i)) + '</h2><div class="sku">SKU ' + sku(i) + '</div><div>' + s.html + '</div>' + buyBox(i, locked) +
       '<ul class="bul">' + bul.map(function(b){ return '<li>' + esc(b) + '</li>'; }).join('') + '</ul>' +
       '<ul class="feat">' + rows.map(function(r){ return '<li><b>' + esc(r[0]) + '</b><span>' + esc(r[1]) + '</span></li>'; }).join('') + '</ul></div></div></div>';
     document.body.appendChild(el);
-    el.addEventListener('click', function(e){ if (e.target === el || e.target.closest('[data-close]')) closeDetail(); else if (e.target.closest('#pd-z')) $('#pd-z', el).classList.toggle('on'); });
+    el.addEventListener('click', function(e){ if (e.target === el || e.target.closest('[data-close]')) closeDetail(); else if (e.target.closest('[data-pdimg]')) { var tb = e.target.closest('[data-pdimg]'), src = $('img', tb).getAttribute('src'), z = $('#pd-z', el), zi = $('img', z); if (zi) zi.setAttribute('src', src); z.classList.remove('on'); [].forEach.call(el.querySelectorAll('[data-pdimg]'), function(x){ x.setAttribute('aria-pressed', String(x === tb)); }); } else if (e.target.closest('#pd-z')) $('#pd-z', el).classList.toggle('on'); });
     var x = el.querySelector('.x'); if (x) x.focus();
   }
   function closeDetail(){ if (detail) { detail.remove(); detail = null; } }
