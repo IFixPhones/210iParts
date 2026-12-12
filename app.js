@@ -140,9 +140,32 @@
   function closeMenu(){ if (menu) { menu.remove(); menu = null; } }
 
   /* ---------- views ---------- */
+  /* ---------- not open yet: everyone sees "Opening soon" except the owner's preview link ---------- */
+  var PV = (function(){ try { var q = new URLSearchParams(location.search).get('preview'); if (q) return {t:q.slice(0, 80), url:true}; var s = localStorage.getItem('w210_pv'); return s ? {t:s.slice(0, 80), url:false} : null; } catch(e) { return null; } })();
+  S.pvPending = !!PV; S.preview = false; S.pubLoaded = false;
+  function hex(buf){ return Array.prototype.map.call(new Uint8Array(buf), function(b){ return ('0' + b.toString(16)).slice(-2); }).join(''); }
+  function checkPreview(){
+    var ph = String(S.pubSet.ph || '');
+    if (!PV || !/^[0-9a-f]{64}$/.test(ph) || !(window.crypto && crypto.subtle && window.TextEncoder)) { S.pvPending = false; S.preview = false; return; }
+    crypto.subtle.digest('SHA-256', new TextEncoder().encode(PV.t)).then(function(b){
+      var ok = hex(b) === ph;
+      try { if (ok) localStorage.setItem('w210_pv', PV.t); else if (!PV.url) localStorage.removeItem('w210_pv'); } catch(e) {}
+      if (ok && PV.url) { PV.url = false; try { history.replaceState(null, '', location.pathname + location.hash); } catch(e) {} }
+      S.pvPending = false; S.preview = ok; render();
+    }, function(){ S.pvPending = false; S.preview = false; render(); });
+  }
+  function isLive(){ return S.pubSet.live === true; }
+  function robots(no){ var m = document.querySelector('meta[name="robots"]'); if (no && !m) { m = document.createElement('meta'); m.name = 'robots'; m.content = 'noindex'; document.head.appendChild(m); } else if (!no && m) m.remove(); }
+  function soonView(){ var c = cfg(); return '<div class="soonw"><div class="logo"><b>210</b><i>i</i><span>Parts</span></div><h1>Opening soon</h1><p>Wholesale iPhone screens for repair shops in San Antonio.</p><p>Questions? Call or text <a href="' + telHref(c.phone) + '">' + esc(c.phone) + '</a>.</p></div>'; }
+  function pvBar(on){ var e = document.getElementById('pvbar'); if (on && !e) { e = document.createElement('div'); e.id = 'pvbar'; e.setAttribute('role', 'status'); e.innerHTML = '<b>Preview</b> Only you can see this. It’s closed to everyone else.'; document.body.appendChild(e); } else if (!on && e) e.remove(); }
   function render(){
+    var app = $('#app'), live = isLive();
+    if (!S.pubLoaded || (!live && S.pvPending)) { document.body.classList.remove('soon'); header(); app.innerHTML = '<div class="w"><div class="grid" style="margin-top:30px">' + '<div class="skel"></div>'.repeat(4) + '</div></div>'; return; }
+    if (S.pubErr && !live) { header(); app.innerHTML = '<div class="w">' + state('Couldn’t load', 'Check your internet connection and reload the page.') + '</div>'; return; }
+    var closed = !live && !S.preview;
+    document.body.classList.toggle('soon', closed); robots(!live); pvBar(!live && S.preview);
+    if (closed) { closeDlg(); closeDrawer(); closeDetail(); closeMenu(); app.innerHTML = soonView(); return; }
     header();
-    var app = $('#app');
     if (S.st === 'loading') { app.innerHTML = '<div class="w"><div class="grid" style="margin-top:30px">' + '<div class="skel"></div>'.repeat(4) + '</div></div>'; return; }
     if (S.st === 'nodb') { app.innerHTML = '<div class="w">' + state('Couldn’t load', 'Check your internet connection and reload the page.') + '</div>'; return; }
     if (S.st === 'nodoc') { app.innerHTML = '<div class="w"><div class="state" style="text-align:left"><h2>Finish your application</h2><p>We need a few details about your shop.</p>' + applyFields(true) + '</div></div>'; return; }
@@ -587,7 +610,7 @@
   /* ---------- data ---------- */
   function listenPublic(){
     var db = firebase.firestore();
-    unsubs.push(db.doc('public/wscatalog').onSnapshot(function(snap){ var d = (snap.exists && snap.data()) || {}; S.pub = d.items || []; S.pubSet = d.set || {}; render(); }, function(){}));
+    unsubs.push(db.doc('public/wscatalog').onSnapshot(function(snap){ var d = (snap.exists && snap.data()) || {}; S.pub = d.items || []; S.pubSet = d.set || {}; S.pubLoaded = true; S.pubErr = false; if (S.pubSet.live !== true && PV && (!S.pvDone || S.pubSet.ph !== S.pvHash)) { S.pvDone = true; S.pvHash = S.pubSet.ph; S.pvPending = true; checkPreview(); } render(); }, function(){ S.pubLoaded = true; S.pubErr = true; render(); }));
     unsubs.push(db.doc('public/wsimg').onSnapshot(function(snap){ var d = (snap.exists && snap.data()) || {}; S.photos = {g:d.g || {}, i:d.i || {}}; render(); }, function(){}));
   }
   function listen(u){
@@ -617,7 +640,7 @@
     }, function(){}));
   }
 
-  if (!window.firebase) { S.st = 'nodb'; render(); return; }
+  if (!window.firebase) { S.st = 'nodb'; S.pubLoaded = true; S.pubErr = true; render(); return; }
   firebase.initializeApp(FB_CONFIG);
   try { if (firebase.appCheck) firebase.appCheck().activate(new firebase.appCheck.ReCaptchaEnterpriseProvider(RECAPTCHA_KEY), true); } catch(e) {}
   firebase.auth().onAuthStateChanged(function(u){
