@@ -41,16 +41,16 @@
   /* ---------- catalog data ---------- */
   function approved(){ return !!(S.me && S.me.status === 'approved'); }
   function list(){ return approved() ? S.items : S.pub; }
-  function kind(i){ return i.grade === 'oled' ? 'oled' : 'incell'; }
-  function QUAL(k){ return k === 'oled' ? 'Soft OLED' : 'Incell LCD'; }
-  function KIND(k){ return (cfg().brand ? cfg().brand + ' ' : '') + (k === 'oled' ? 'Soft OLED' : 'Incell'); }
-  function title(i){ return (kind(i) === 'oled' ? 'Soft OLED Assembly for ' : 'Incell LCD Assembly for ') + i.model; }
-  var KORDER = {oled:0, incell:1};
-  function seriesOf(m){ var x = /iPhone (\d+)/.exec(m); if (x) return x[1]; if (/Air/.test(m)) return '17'; return 'Other'; }
-  var MODEL_ORDER = ['iPhone 17 Pro Max','iPhone 17 Pro','iPhone Air','iPhone 17','iPhone 17e','iPhone 16 Pro Max','iPhone 16 Pro','iPhone 16 Plus','iPhone 16','iPhone 16e','iPhone 15 Pro Max','iPhone 15 Pro','iPhone 15 Plus','iPhone 15','iPhone 14 Pro Max','iPhone 14 Pro','iPhone 14 Plus','iPhone 14','iPhone 13 Pro Max','iPhone 13 Pro','iPhone 13','iPhone 13 mini','iPhone 12 Pro Max','iPhone 12 Pro','iPhone 12','iPhone 12 mini','iPhone 11 Pro Max','iPhone 11 Pro','iPhone 11','iPhone XS Max','iPhone XS','iPhone XR','iPhone X'];
+  function kind(i){ return i.grade === 'oled' ? 'oled' : i.grade === 'hard' ? 'hard' : 'incell'; }
+  function QUAL(k){ return k === 'oled' ? 'Soft OLED' : k === 'hard' ? 'Hard OLED' : 'Incell LCD'; }
+  function KIND(k){ return (cfg().brand ? cfg().brand + ' ' : '') + (k === 'oled' ? 'Soft OLED' : k === 'hard' ? 'Hard OLED' : 'Incell'); }
+  function title(i){ return QUAL(kind(i)) + ' Assembly for ' + i.model; }
+  var KORDER = {oled:0, hard:1, incell:2};
+  function seriesOf(m){ var x = /iPhone (\d+)/.exec(m); if (x) return x[1]; if (/Air/.test(m)) return '17'; if (/iPhone X/.test(m)) return 'X'; return 'Other'; }
+  var MODEL_ORDER = ['iPhone 18 Pro Max','iPhone 18 Pro','iPhone 17 Pro Max','iPhone 17 Pro','iPhone Air','iPhone 17','iPhone 17e','iPhone 16 Pro Max','iPhone 16 Pro','iPhone 16 Plus','iPhone 16','iPhone 16e','iPhone 15 Pro Max','iPhone 15 Pro','iPhone 15 Plus','iPhone 15','iPhone 14 Pro Max','iPhone 14 Pro','iPhone 14 Plus','iPhone 14','iPhone 13 Pro Max','iPhone 13 Pro','iPhone 13','iPhone 13 mini','iPhone 12 Pro Max','iPhone 12 Pro','iPhone 12','iPhone 12 mini','iPhone 11 Pro Max','iPhone 11 Pro','iPhone 11','iPhone XS Max','iPhone XS','iPhone XR','iPhone X'];
   function mrank(m){ var i = MODEL_ORDER.indexOf(m); return i < 0 ? 999 : i; }
   function shortModel(m){ return String(m || '').replace(/^iPhone\s*/, ''); }
-  function sku(i){ var m = shortModel(i.model).replace(/ Pro Max/,'PM').replace(/ Plus/,'PL').replace(/ Pro/,'P').replace(/ mini/,'MN').replace(/Air/,'AIR').replace(/[^0-9A-Za-z]/g,'').toUpperCase(); return '210-' + m + '-' + (kind(i) === 'oled' ? 'OLED' : 'INC'); }
+  function sku(i){ var m = shortModel(i.model).replace(/ Pro Max/,'PM').replace(/ Plus/,'PL').replace(/ Pro/,'P').replace(/ mini/,'MN').replace(/Air/,'AIR').replace(/[^0-9A-Za-z]/g,'').toUpperCase(); return '210-' + m + '-' + (kind(i) === 'oled' ? 'OLED' : kind(i) === 'hard' ? 'HOLED' : 'INC'); }
   function itemById(id){ return list().filter(function(i){ return i.id === id; })[0]; }
   function liveItem(id){ return S.items.filter(function(x){ return x.id === id; })[0]; }
   function models(){ var o = {}; list().forEach(function(i){ o[i.model] = (o[i.model] || 0) + 1; }); return o; }
@@ -118,9 +118,9 @@
     $('#hact').innerHTML = h;
     var on = function(v){ return S.navOn === v ? ' aria-current="true"' : ''; };
     $('#nav').innerHTML = '<div class="w"><button class="all" data-a="mega" aria-expanded="' + !!S.megaOn + '"' + on('all') + '><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M2 4h12M2 8h12M2 12h12"/></svg>iPhone Screens ▾</button>' +
-      '<button data-a="nav" data-v="oled"' + on('oled') + '>Soft OLED</button><button data-a="nav" data-v="incell"' + on('incell') + '>Incell LCD</button><button data-a="nav" data-v="quick"' + on('quick') + '>Quick Order</button><a href="terms.html#warranty">Warranty</a><button data-a="nav" data-v="help"' + on('help') + '>Help</button></div>' +
+      '<button data-a="nav" data-v="oled"' + on('oled') + '>Soft OLED</button><button data-a="nav" data-v="hard"' + on('hard') + '>Hard OLED</button><button data-a="nav" data-v="incell"' + on('incell') + '>Incell LCD</button><button data-a="nav" data-v="quick"' + on('quick') + '>Quick Order</button><a href="terms.html#warranty">Warranty</a><button data-a="nav" data-v="help"' + on('help') + '>Help</button></div>' +
       '<div class="mega' + (S.megaOn ? ' on' : '') + '" id="mega"><div class="w">' + (seriesList().map(function(g){ return '<div><h5>iPhone ' + esc(g.s) + '</h5>' + g.models.map(function(m){ return '<button data-a="model" data-v="' + esc(m) + '">' + esc(m) + '</button>'; }).join('') + '</div>'; }).join('') || '<p class="hint">Screens are being added.</p>') +
-      '<div><h5>Quality</h5><button data-a="nav" data-v="oled">Soft OLED</button><button data-a="nav" data-v="incell">Incell LCD</button><button data-a="nav" data-v="all">All screens</button></div></div></div>';
+      '<div><h5>Quality</h5><button data-a="nav" data-v="oled">Soft OLED</button><button data-a="nav" data-v="hard">Hard OLED</button><button data-a="nav" data-v="incell">Incell LCD</button><button data-a="nav" data-v="all">All screens</button></div></div></div>';
     var fp = $('#fpick'); if (fp) fp.textContent = c.pickup;
     var fh = $('#fhours'); if (fh) fh.textContent = c.hours;
     var fph = $('#fphone'); if (fph) { fph.textContent = 'Call ' + c.phone; fph.href = telHref(c.phone); }
@@ -131,7 +131,7 @@
     closeMenu();
     var el = document.createElement('div'); el.className = 'mdrawer'; menu = el;
     el.innerHTML = '<div class="sc" data-close></div><nav class="pn" aria-label="Menu"><div style="display:flex;justify-content:space-between;align-items:center"><span class="logo"><b>210</b><i>i</i><span>Parts</span></span><button class="x" data-close aria-label="Close">×</button></div>' +
-      '<h5>Shop</h5><button class="it" data-a="nav" data-v="all">All iPhone screens</button><button class="it" data-a="nav" data-v="oled">Soft OLED</button><button class="it" data-a="nav" data-v="incell">Incell LCD</button><button class="it" data-a="nav" data-v="quick">Quick order</button>' +
+      '<h5>Shop</h5><button class="it" data-a="nav" data-v="all">All iPhone screens</button><button class="it" data-a="nav" data-v="oled">Soft OLED</button><button class="it" data-a="nav" data-v="hard">Hard OLED</button><button class="it" data-a="nav" data-v="incell">Incell LCD</button><button class="it" data-a="nav" data-v="quick">Quick order</button>' +
       seriesList().map(function(g){ return '<h5>iPhone ' + esc(g.s) + '</h5>' + g.models.map(function(m){ return '<button class="it" data-a="model" data-v="' + esc(m) + '">' + esc(m) + '</button>'; }).join(''); }).join('') +
       '<h5>Help</h5><a class="it" href="terms.html#warranty">Warranty</a><a class="it" href="terms.html">Terms of sale</a><button class="it" data-a="nav" data-v="help">Questions</button><a class="it" href="' + telHref(cfg().phone) + '">Call ' + esc(cfg().phone) + '</a></nav>';
     document.body.appendChild(el);
@@ -166,7 +166,7 @@
       var open = S.orders.filter(function(o){ return ['new','confirmed','ready'].indexOf(o.status) > -1; }).length;
       h += '<section class="welcome"><div class="w"><div><h1>' + esc(S.me.shop || 'Welcome back') + '</h1><p>' + (exempt() ? 'Tax-exempt account' : 'Sales tax ' + num(c.taxRate) + '% · upload a resale certificate to buy tax-exempt') + '</p></div><div class="st"><div><b>' + L.filter(function(i){ return i.avail > 0; }).length + '</b><span>Screens in stock</span></div><div><b>' + open + '</b><span>Open orders</span></div><div><button class="btn" data-a="nav" data-v="quick">Quick order</button></div></div></div></section>';
     } else {
-      h += '<section class="hero"><div class="w"><div><h1>Wholesale iPhone screens for repair shops.</h1><p>Aftermarket Soft OLED and Incell assemblies for iPhone 11 to 17, stocked in San Antonio. Most in-stock orders are ready the same day.</p><div class="cta">' + (S.st === 'in' ? '' : '<button class="btn" data-a="auth" data-v="apply">Create wholesale account</button>') + '<button class="btn ghost" data-a="nav" data-v="all">Browse screens</button></div></div>' +
+      h += '<section class="hero"><div class="w"><div><h1>Wholesale iPhone screens for repair shops.</h1><p>Aftermarket Soft OLED, Hard OLED and Incell screens for iPhone X to 17, stocked in San Antonio. Most in-stock orders are ready the same day.</p><div class="cta">' + (S.st === 'in' ? '' : '<button class="btn" data-a="auth" data-v="apply">Create wholesale account</button>') + '<button class="btn ghost" data-a="nav" data-v="all">Browse screens</button></div></div>' +
         '<div class="trust"><div>' + ICON.pick + '<b>Same-day pickup</b><span>On in-stock orders placed during open hours.</span></div><div>' + ICON.test + '<b>Test before you pay</b><span>Check every screen at the counter.</span></div><div>' + ICON.shield + '<b>' + num(c.warrantyDays) + '-day warranty</b><span>On every screen, for defects.</span></div><div>' + ICON.tag + '<b>Tax-exempt</b><span>With your Texas resale certificate.</span></div></div></div></section>';
     }
     var ser = seriesList();
@@ -174,6 +174,7 @@
       (ser.length ? '<div class="series">' + ser.map(function(g){ return '<div class="box"><h3>iPhone ' + esc(g.s) + ' series</h3>' + g.models.map(function(m){ return '<button data-a="model" data-v="' + esc(m) + '"><span>' + esc(m) + '</span><i>' + g.by[m] + '</i></button>'; }).join('') + '</div>'; }).join('') + '</div>' : '<div class="empty" style="padding:30px"><p>Screens are being added. Check back soon.</p></div>') + '</div></section>';
     h += '<section class="sec"><div class="w"><div class="shead"><h2>Shop by quality</h2></div><div class="quals">' +
       '<button class="qual" data-a="nav" data-v="oled"><div><h3>Soft OLED</h3><p>Flexible OLED panel. Thin, bright, deep blacks.</p></div><span class="go">' + count(function(i){ return kind(i) === 'oled'; }) + ' screens ›</span></button>' +
+      '<button class="qual" data-a="nav" data-v="hard"><div><h3>Hard OLED</h3><p>Rigid OLED panel. Real OLED color for less.</p></div><span class="go">' + count(function(i){ return kind(i) === 'hard'; }) + ' screens ›</span></button>' +
       '<button class="qual" data-a="nav" data-v="incell"><div><h3>Incell LCD</h3><p>LCD with built-in touch. The budget repair option.</p></div><span class="go">' + count(function(i){ return kind(i) === 'incell'; }) + ' screens ›</span></button></div></div></section>';
     var top = L.filter(function(i){ return approved() ? i.avail > 0 : i.inStock; }).sort(function(a, b){ return mrank(a.model) - mrank(b.model) || KORDER[kind(a)] - KORDER[kind(b)]; }).slice(0, 8);
     if (top.length) h += '<section class="sec"><div class="w"><div class="shead"><h2>In stock now</h2><button class="more" data-a="nav" data-v="all">View all ›</button></div><div class="grid">' + top.map(function(i){ return card(i, !approved()); }).join('') + '</div></div></section>';
@@ -185,13 +186,14 @@
     var c = cfg(), t = tiers(), out = [
       ['Who can buy?', 'Repair shops and phone businesses. Create an account with your shop details. We usually review new shops within one business day.'],
       ['Are these original Apple parts?', 'No. All screens are aftermarket parts made by ' + esc(c.brand || 'third-party makers') + ', not by Apple. After install, iPhone may show a message that it can’t verify the display. That’s normal for non-Apple screens.'],
+      ['Soft OLED, Hard OLED or Incell?', 'Soft OLED is the closest to the original screen: thin, bright and flexible. Hard OLED has real OLED color and deep blacks, but the panel is rigid and a little thicker, and it costs less. Incell is an LCD with touch built in. It’s the budget option, and it isn’t as bright or sharp as OLED.'],
       ['Do you ship?', 'Not right now. Orders are pickup only at ' + esc(c.pickup) + ', so you can test your screens at the counter.'],
       ['How do I pay?', 'At pickup, with cash, Zelle or card. Every screen shows two prices: the card price, and a lower price for cash or Zelle. The card price is the same for credit and debit cards. For Zelle, we hand over the order once the payment shows in our bank.'],
       ['Can I buy tax-exempt?', 'Yes, with a Texas sales tax permit. Upload a signed Texas Resale Certificate (Form 01-339) in your account, with the seller as <b>' + esc(c.seller) + ', ' + esc(c.pickup) + '</b>. Once we check it, your orders are tax-exempt.'],
       ['What’s the warranty?', esc(c.warranty)],
       ['What if a screen is bad?', 'Report it from My orders within ' + num(c.warrantyDays) + ' days, then bring it in. We test it. If it’s covered, you get store credit for what you paid for that screen, to use on your next order. We don’t swap screens or give cash or card refunds.']
     ];
-    if (t.length) out.splice(3, 0, ['Is there a bulk discount?', 'On Soft OLED screens in one order: ' + t.map(function(x){ return x.n + '+ gets ' + x.pct + '% off'; }).join(', ') + '. Incell screens aren’t included.']);
+    if (t.length) out.splice(3, 0, ['Is there a bulk discount?', 'On Soft OLED screens in one order: ' + t.map(function(x){ return x.n + '+ gets ' + x.pct + '% off'; }).join(', ') + '. Hard OLED and Incell screens aren’t included.']);
     return out;
   }
   function filtered(){
@@ -214,12 +216,12 @@
   }
   function catalogView(){
     var L = list(), items = filtered(), locked = !approved();
-    var ttl = S.model ? S.model + ' Screens' : S.grade === 'oled' ? 'Soft OLED Screens' : S.grade === 'incell' ? 'Incell LCD Screens' : S.series !== 'all' ? 'iPhone ' + S.series + ' Series Screens' : S.q ? 'Results for “' + esc(S.q) + '”' : 'iPhone Screens';
+    var ttl = S.model ? S.model + ' Screens' : S.grade === 'oled' ? 'Soft OLED Screens' : S.grade === 'hard' ? 'Hard OLED Screens' : S.grade === 'incell' ? 'Incell LCD Screens' : S.series !== 'all' ? 'iPhone ' + S.series + ' Series Screens' : S.q ? 'Results for “' + esc(S.q) + '”' : 'iPhone Screens';
     var crumb = '<div class="crumb"><button data-a="home">Home</button><span>›</span><button data-a="nav" data-v="all">iPhone Screens</button>' + (S.model ? '<span>›</span><button data-a="series" data-v="' + seriesOf(S.model) + '">iPhone ' + seriesOf(S.model) + ' series</button><span>›</span><span>' + esc(S.model) + '</span>' : S.grade !== 'all' ? '<span>›</span><span>' + QUAL(S.grade) + '</span>' : S.series !== 'all' ? '<span>›</span><span>iPhone ' + esc(S.series) + ' series</span>' : '') + '</div>';
     var opt = function(a, v, label, on, n){ return '<button class="opt" data-a="' + a + '" data-v="' + v + '" aria-pressed="' + on + '">' + label + (n != null ? '<i>' + n + '</i>' : '') + '</button>'; };
     var ser = ['all'].concat(seriesList().map(function(g){ return g.s; }));
     var side = '<aside class="side" aria-label="Filters">' +
-      '<div class="fbox"><h4>Quality</h4><div class="in">' + opt('grade','all','All screens',S.grade==='all',L.length) + opt('grade','oled','Soft OLED',S.grade==='oled',count(function(i){ return kind(i)==='oled'; })) + opt('grade','incell','Incell LCD',S.grade==='incell',count(function(i){ return kind(i)==='incell'; })) + '</div></div>' +
+      '<div class="fbox"><h4>Quality</h4><div class="in">' + opt('grade','all','All screens',S.grade==='all',L.length) + opt('grade','oled','Soft OLED',S.grade==='oled',count(function(i){ return kind(i)==='oled'; })) + opt('grade','hard','Hard OLED',S.grade==='hard',count(function(i){ return kind(i)==='hard'; })) + opt('grade','incell','Incell LCD',S.grade==='incell',count(function(i){ return kind(i)==='incell'; })) + '</div></div>' +
       '<div class="fbox ser"><h4>Model</h4><div class="in">' + ser.map(function(s){ return opt('series', s, s === 'all' ? 'All models' : 'iPhone ' + s + ' series', S.series === s && !S.model); }).join('') + '</div></div>' +
       '<div class="fbox"><h4>Availability</h4><div class="in"><label class="tog"><input type="checkbox" data-a="stockonly"' + (S.stockOnly ? ' checked' : '') + '> In stock only</label></div></div>' +
       '</aside>';
@@ -358,13 +360,13 @@
 
   /* ---------- product page ---------- */
   var detail = null;
-  var SHARED = {'iPhone 12|incell':['iPhone 12','iPhone 12 Pro'],'iPhone 12 Pro|incell':['iPhone 12','iPhone 12 Pro'],'iPhone 12|oled':['iPhone 12','iPhone 12 Pro'],'iPhone 12 Pro|oled':['iPhone 12','iPhone 12 Pro']};
+  var SHARED = {'iPhone 12|incell':['iPhone 12','iPhone 12 Pro'],'iPhone 12 Pro|incell':['iPhone 12','iPhone 12 Pro'],'iPhone 12|oled':['iPhone 12','iPhone 12 Pro'],'iPhone 12 Pro|oled':['iPhone 12','iPhone 12 Pro'],'iPhone 12|hard':['iPhone 12','iPhone 12 Pro'],'iPhone 12 Pro|hard':['iPhone 12','iPhone 12 Pro']};
   function openDetail(id){
     var i = itemById(id); if (!i) return;
     closeDetail();
     var k = kind(i), c = cfg(), locked = !approved(), s = stockOf(i, locked), fits = SHARED[i.model + '|' + k] || [i.model];
-    var rows = [['Quality', KIND(k)], ['Type', k === 'oled' ? 'Aftermarket soft (flexible) OLED assembly' : 'Aftermarket Incell LCD assembly, touch built in'], ['Made by', (c.brand || 'Third-party maker') + ' · not made by Apple'], ['Fits', fits.join(', ')], ['SKU', sku(i)], ['Warranty', num(c.warrantyDays) + ' days, defects only'], ['Pickup', 'San Antonio. Test it at the counter before you pay.']];
-    var bul = k === 'oled' ? ['Flexible OLED panel with deep blacks and rich color', 'Thin and bright', 'Screen and touch come assembled'] : ['LCD with the touch layer built in', 'Good brightness at a budget price', 'Screen and touch come assembled'];
+    var rows = [['Quality', KIND(k)], ['Type', k === 'oled' ? 'Aftermarket soft (flexible) OLED assembly' : k === 'hard' ? 'Aftermarket hard (rigid) OLED assembly' : 'Aftermarket Incell LCD assembly, touch built in'], ['Made by', (c.brand || 'Third-party maker') + ' · not made by Apple'], ['Fits', fits.join(', ')], ['SKU', sku(i)], ['Warranty', num(c.warrantyDays) + ' days, defects only'], ['Pickup', 'San Antonio. Test it at the counter before you pay.']];
+    var bul = k === 'oled' ? ['Flexible OLED panel with deep blacks and rich color', 'Thin and bright', 'Screen and touch come assembled'] : k === 'hard' ? ['OLED color and deep blacks', 'Rigid panel, a little thicker than Soft OLED', 'Costs less than Soft OLED', 'Screen and touch come assembled'] : ['LCD with the touch layer built in', 'Good brightness at a budget price', 'Screen and touch come assembled'];
     var el = document.createElement('div'); el.className = 'scrim center'; detail = el; el.dataset.id = id;
     el.innerHTML = '<div class="pd" role="dialog" aria-modal="true" aria-labelledby="pd-h"><button class="x" data-close aria-label="Close">×</button><div class="pdg">' +
       '<div class="zoom" id="pd-z">' + pic(i) + '</div>' +
@@ -463,7 +465,7 @@
   }
   function nav(v){
     var reset = {grade:'all', series:'all', model:'', nav:v};
-    if (v === 'oled' || v === 'incell') go(Object.assign(reset, {grade:v}));
+    if (v === 'oled' || v === 'hard' || v === 'incell') go(Object.assign(reset, {grade:v}));
     else if (v === 'quick') go(Object.assign(reset, {layout:'list'}));
     else if (v === 'all') go(Object.assign(reset, {layout:'grid'}));
     else if (v === 'help') { go({view:'home', nav:v, top:false}); var m = document.getElementById('help'); if (m) m.scrollIntoView({behavior:'smooth'}); }
