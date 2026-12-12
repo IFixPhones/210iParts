@@ -4,7 +4,7 @@
   var RECAPTCHA_KEY = '6LdHexcuAAAAADCVpbaYhNkujz-cz2o-S3rcdp7C';
   var PO_TOKEN = 'a5kkcfdzh96mzd9vvq56cof48ncp38', PO_USER = 'uku53twtd8174esng6mszeyofke9kh';
   var DEF = {name:'210 iParts', phone:'(210) 773-3548', pickup:'9055 Marbach Rd, Suite 105, San Antonio, TX 78245', hours:'Mon–Sat 10am–8pm · Sun 12–6pm', brand:'JK', warrantyDays:30,
-    warranty:'30-day warranty on every screen for defects: no image, no touch, dead pixels or flicker that shows up in normal use. Not covered: cracks, pressure marks, lines or spots from damage, water damage, bent or torn flex cables, or a screen damaged during or after install. Test every screen before you install it.',
+    warranty:'30-day warranty on every screen for defects: no image, no touch, dead pixels or flicker that shows up in normal use. Not covered: cracks, pressure marks, lines or spots from damage, water damage, bent or torn flex cables, or a screen damaged during or after install. A covered screen gets store credit for what you paid. No swaps, no cash or card refunds. Test every screen before you install it.',
     tiers:[], cardPct:3, taxRate:8.25, seller:'UBRINGIFIX INC'};
   var S = {st:'loading', view:'home', grade:'all', series:'all', model:'', stockOnly:false, sort:'model', layout:'grid', q:'', cart:{}, items:[], pub:[], pubSet:{}, set:{}, photos:{g:{}, i:{}}, orders:[], claims:[], me:null, cert:null, user:null};
   var unsubs = [], shopUnsubs = [];
@@ -44,7 +44,7 @@
   function kind(i){ return i.grade === 'oled' ? 'oled' : 'incell'; }
   function QUAL(k){ return k === 'oled' ? 'Soft OLED' : 'Incell LCD'; }
   function KIND(k){ return (cfg().brand ? cfg().brand + ' ' : '') + (k === 'oled' ? 'Soft OLED' : 'Incell'); }
-  function title(i){ return i.model + (kind(i) === 'oled' ? ' OLED Assembly' : ' LCD Assembly'); }
+  function title(i){ return (kind(i) === 'oled' ? 'Soft OLED Assembly for ' : 'Incell LCD Assembly for ') + i.model; }
   var KORDER = {oled:0, incell:1};
   function seriesOf(m){ var x = /iPhone (\d+)/.exec(m); if (x) return x[1]; if (/Air/.test(m)) return '17'; return 'Other'; }
   var MODEL_ORDER = ['iPhone 17 Pro Max','iPhone 17 Pro','iPhone Air','iPhone 17','iPhone 17e','iPhone 16 Pro Max','iPhone 16 Pro','iPhone 16 Plus','iPhone 16','iPhone 16e','iPhone 15 Pro Max','iPhone 15 Pro','iPhone 15 Plus','iPhone 15','iPhone 14 Pro Max','iPhone 14 Pro','iPhone 14 Plus','iPhone 14','iPhone 13 Pro Max','iPhone 13 Pro','iPhone 13','iPhone 13 mini','iPhone 12 Pro Max','iPhone 12 Pro','iPhone 12','iPhone 12 mini','iPhone 11 Pro Max','iPhone 11 Pro','iPhone 11','iPhone XS Max','iPhone XS','iPhone XR','iPhone X'];
@@ -60,6 +60,7 @@
   function cartLines(){ return Object.keys(S.cart).map(function(id){ var i = liveItem(id); return i && S.cart[id] > 0 ? {item:i, qty:Math.min(S.cart[id], Math.max(0, i.avail))} : null; }).filter(function(x){ return x && x.qty > 0; }); }
   function cartCount(){ return cartLines().reduce(function(a, l){ return a + l.qty; }, 0); }
   function exempt(){ return !!(S.me && S.me.taxExempt); }
+  function credit(){ return r2(num(S.me && S.me.credit)); }
   function tiers(){ return (cfg().tiers || []).filter(function(t){ return t && t.n > 0 && t.pct > 0; }).sort(function(a, b){ return a.n - b.n; }); }
   function tierFor(n){ var p = 0; tiers().forEach(function(t){ if (n >= t.n) p = t.pct; }); return p; }
   function nextTier(n){ return tiers().filter(function(t){ return t.n > n; })[0]; }
@@ -74,6 +75,8 @@
   }
   /* card price: same math as the shop's Square checkout */
   function cardExtra(T){ var p = num(cfg().cardPct); if (!p || !T.total) return 0; var fee = rHE(T.total * p / 100); if (!T.rate) return fee; return r2(fee + rHE((T.net + fee) * T.rate / 100) - T.tax); }
+  function cardUnit(v){ var p = num(cfg().cardPct); if (!p) return v; var rate = exempt() ? 0 : num(cfg().taxRate); return r2(v + rHE((v + (rate ? rHE(v * rate / 100) : 0)) * p / 100)); }
+  function priceHtml(v){ return '<div class="price">' + money(v) + '<small>cash / Zelle</small></div><div class="cprice">Card price ' + money(cardUnit(v)) + '</div>'; }
   function stockOf(i, locked){ var av = locked ? (i.inStock ? 5 : 0) : i.avail; return {av:av, html: av <= 0 ? '<span class="stock out">Out of stock</span>' : (!locked && av <= 3) ? '<span class="stock low">Low stock · ' + av + ' left</span>' : '<span class="stock">In stock</span>'}; }
   function count(fn){ return list().filter(fn).length; }
 
@@ -145,7 +148,7 @@
     var me = S.me || {};
     if (S.view === 'account' && S.st === 'in') { app.innerHTML = accountView(); return; }
     if (S.st === 'in' && (me.status === 'declined' || me.status === 'off')) { app.innerHTML = '<div class="w">' + state('Wholesale access is off', 'This account can’t see wholesale prices right now. Call or text ' + esc(cfg().phone) + ' if you think this is a mistake.', '<button class="btn ghost" style="margin-top:14px" data-a="signout">Sign out</button>') + '</div>'; return; }
-    var pend = S.st === 'in' && me.status === 'pending' ? '<div class="w"><div class="notice"><b>' + esc(me.shop) + ' is waiting for approval.</b> We review new shops within one business day and reach out at ' + esc(fmtPhone(me.phone)) + '. Prices show once you’re approved.' + certNudge() + '</div></div>' : '';
+    var pend = S.st === 'in' && me.status === 'pending' ? '<div class="w"><div class="notice"><b>' + esc(me.shop) + ' is waiting for approval.</b> We usually review new shops within one business day and will reach out at ' + esc(fmtPhone(me.phone)) + '. Prices show once you’re approved.' + certNudge() + '</div></div>' : '';
     if (S.view === 'orders' && approved()) { app.innerHTML = ordersView(); return; }
     if (S.view === 'catalog') { app.innerHTML = pend + catalogView(); return; }
     app.innerHTML = pend + homeView();
@@ -162,29 +165,30 @@
       var open = S.orders.filter(function(o){ return ['new','confirmed','ready'].indexOf(o.status) > -1; }).length;
       h += '<section class="welcome"><div class="w"><div><h1>' + esc(S.me.shop || 'Welcome back') + '</h1><p>' + (exempt() ? 'Tax-exempt account' : 'Sales tax ' + num(c.taxRate) + '% · upload a resale certificate to buy tax-exempt') + '</p></div><div class="st"><div><b>' + L.filter(function(i){ return i.avail > 0; }).length + '</b><span>Screens in stock</span></div><div><b>' + open + '</b><span>Open orders</span></div><div><button class="btn" data-a="nav" data-v="quick">Quick order</button></div></div></div></section>';
     } else {
-      h += '<section class="hero"><div class="w"><div><h1>Wholesale iPhone screens for repair shops.</h1><p>Soft OLED and Incell assemblies for iPhone 11 to 17. In stock in San Antonio, ready for pickup today.</p><div class="cta">' + (S.st === 'in' ? '' : '<button class="btn" data-a="auth" data-v="apply">Create wholesale account</button>') + '<button class="btn ghost" data-a="nav" data-v="all">Browse screens</button></div></div>' +
-        '<div class="trust"><div>' + ICON.pick + '<b>Same-day pickup</b><span>Order online, pick up today in San Antonio.</span></div><div>' + ICON.test + '<b>Test before you pay</b><span>Check every screen at the counter.</span></div><div>' + ICON.shield + '<b>' + num(c.warrantyDays) + '-day warranty</b><span>On every screen, for defects.</span></div><div>' + ICON.tag + '<b>Tax-exempt</b><span>With your Texas resale certificate.</span></div></div></div></section>';
+      h += '<section class="hero"><div class="w"><div><h1>Wholesale iPhone screens for repair shops.</h1><p>Aftermarket Soft OLED and Incell assemblies for iPhone 11 to 17, stocked in San Antonio. Most in-stock orders are ready the same day.</p><div class="cta">' + (S.st === 'in' ? '' : '<button class="btn" data-a="auth" data-v="apply">Create wholesale account</button>') + '<button class="btn ghost" data-a="nav" data-v="all">Browse screens</button></div></div>' +
+        '<div class="trust"><div>' + ICON.pick + '<b>Same-day pickup</b><span>On in-stock orders placed during open hours.</span></div><div>' + ICON.test + '<b>Test before you pay</b><span>Check every screen at the counter.</span></div><div>' + ICON.shield + '<b>' + num(c.warrantyDays) + '-day warranty</b><span>On every screen, for defects.</span></div><div>' + ICON.tag + '<b>Tax-exempt</b><span>With your Texas resale certificate.</span></div></div></div></section>';
     }
     var ser = seriesList();
     h += '<section class="sec"><div class="w"><div class="shead"><h2>Shop by model</h2><button class="more" data-a="nav" data-v="all">All screens ›</button></div>' +
       (ser.length ? '<div class="series">' + ser.map(function(g){ return '<div class="box"><h3>iPhone ' + esc(g.s) + ' series</h3>' + g.models.map(function(m){ return '<button data-a="model" data-v="' + esc(m) + '"><span>' + esc(m) + '</span><i>' + g.by[m] + '</i></button>'; }).join('') + '</div>'; }).join('') + '</div>' : '<div class="empty" style="padding:30px"><p>Screens are being added. Check back soon.</p></div>') + '</div></section>';
     h += '<section class="sec"><div class="w"><div class="shead"><h2>Shop by quality</h2></div><div class="quals">' +
-      '<button class="qual" data-a="nav" data-v="oled"><div><h3>Soft OLED</h3><p>Flexible OLED. Deep blacks and the closest look to the original.</p></div><span class="go">' + count(function(i){ return kind(i) === 'oled'; }) + ' screens ›</span></button>' +
+      '<button class="qual" data-a="nav" data-v="oled"><div><h3>Soft OLED</h3><p>Flexible OLED panel. Thin, bright, deep blacks.</p></div><span class="go">' + count(function(i){ return kind(i) === 'oled'; }) + ' screens ›</span></button>' +
       '<button class="qual" data-a="nav" data-v="incell"><div><h3>Incell LCD</h3><p>LCD with built-in touch. The budget repair option.</p></div><span class="go">' + count(function(i){ return kind(i) === 'incell'; }) + ' screens ›</span></button></div></div></section>';
     var top = L.filter(function(i){ return approved() ? i.avail > 0 : i.inStock; }).sort(function(a, b){ return mrank(a.model) - mrank(b.model) || KORDER[kind(a)] - KORDER[kind(b)]; }).slice(0, 8);
     if (top.length) h += '<section class="sec"><div class="w"><div class="shead"><h2>In stock now</h2><button class="more" data-a="nav" data-v="all">View all ›</button></div><div class="grid">' + top.map(function(i){ return card(i, !approved()); }).join('') + '</div></div></section>';
-    if (!approved()) h += '<section class="sec"><div class="w"><div class="shead"><h2>How wholesale works</h2></div><div class="how"><div><span class="n">1</span><b>Create an account</b><span>Tell us about your shop. About a minute.</span></div><div><span class="n">2</span><b>Get approved</b><span>We check new shops within one business day.</span></div><div><span class="n">3</span><b>Order and pick up</b><span>Pay with Zelle, cash or card at pickup.</span></div></div></div></section>';
+    if (!approved()) h += '<section class="sec"><div class="w"><div class="shead"><h2>How wholesale works</h2></div><div class="how"><div><span class="n">1</span><b>Create an account</b><span>Tell us about your shop. About a minute.</span></div><div><span class="n">2</span><b>Get approved</b><span>We usually check new shops within one business day.</span></div><div><span class="n">3</span><b>Order and pick up</b><span>Pay with Zelle, cash or card at pickup.</span></div></div></div></section>';
     h += '<section class="sec" id="help"><div class="w"><div class="shead"><h2>Questions</h2></div><div class="faq">' + faqs().map(function(f){ return '<details><summary>' + esc(f[0]) + '</summary><p>' + f[1] + '</p></details>'; }).join('') + '</div></div></section>';
     return h;
   }
   function faqs(){
     var c = cfg(), t = tiers(), out = [
-      ['Who can buy?', 'Repair shops and phone businesses. Create an account with your shop details. We approve shops within one business day.'],
+      ['Who can buy?', 'Repair shops and phone businesses. Create an account with your shop details. We usually review new shops within one business day.'],
+      ['Are these original Apple parts?', 'No. All screens are aftermarket parts made by ' + esc(c.brand || 'third-party makers') + ', not by Apple. After install, iPhone may show a message that it can’t verify the display. That’s normal for non-Apple screens.'],
       ['Do you ship?', 'Not right now. Orders are pickup only at ' + esc(c.pickup) + ', so you can test your screens at the counter.'],
-      ['How do I pay?', 'At pickup, with Zelle, cash or card. Card payments pay the card price, ' + num(c.cardPct) + '% more. For Zelle, we hand over the order once the payment shows in our bank.'],
+      ['How do I pay?', 'At pickup, with cash, Zelle or card. Every screen shows two prices: the card price, and a lower price for cash or Zelle. The card price is the same for credit and debit cards. For Zelle, we hand over the order once the payment shows in our bank.'],
       ['Can I buy tax-exempt?', 'Yes, with a Texas sales tax permit. Upload a signed Texas Resale Certificate (Form 01-339) in your account, with the seller as <b>' + esc(c.seller) + ', ' + esc(c.pickup) + '</b>. Once we check it, your orders are tax-exempt.'],
       ['What’s the warranty?', esc(c.warranty)],
-      ['What if a screen is bad?', 'Report it from My orders within ' + num(c.warrantyDays) + ' days, then bring it in. We test it and swap it. If we’re out of that screen, we refund it.']
+      ['What if a screen is bad?', 'Report it from My orders within ' + num(c.warrantyDays) + ' days, then bring it in. We test it. If it’s covered, you get store credit for what you paid for that screen, to use on your next order. We don’t swap screens or give cash or card refunds.']
     ];
     if (t.length) out.splice(3, 0, ['Is there a bulk discount?', 'On Soft OLED screens in one order: ' + t.map(function(x){ return x.n + '+ gets ' + x.pct + '% off'; }).join(', ') + '. Incell screens aren’t included.']);
     return out;
@@ -238,7 +242,7 @@
     var s = stockOf(i, locked);
     if (locked) return S.st === 'in' ? '<span class="lockp dim">Price after approval</span>' : '<button class="lockp" data-a="auth" data-v="signin">Sign in for price</button>';
     var n = S.cart[i.id] || 0;
-    return '<div class="price">' + money(i.price) + '</div><div class="buy">' + (n ? '<div class="qty"><button data-a="q" data-id="' + esc(i.id) + '" data-v="-1" aria-label="One less">−</button><b>' + n + '</b><button data-a="q" data-id="' + esc(i.id) + '" data-v="1" aria-label="One more"' + (n >= i.avail ? ' disabled' : '') + '>+</button></div><button class="add in" data-a="cart">In cart ›</button>'
+    return priceHtml(i.price) + '<div class="buy">' + (n ? '<div class="qty"><button data-a="q" data-id="' + esc(i.id) + '" data-v="-1" aria-label="One less">−</button><b>' + n + '</b><button data-a="q" data-id="' + esc(i.id) + '" data-v="1" aria-label="One more"' + (n >= i.avail ? ' disabled' : '') + '>+</button></div><button class="add in" data-a="cart">In cart ›</button>'
       : '<button class="add" data-a="q" data-id="' + esc(i.id) + '" data-v="1"' + (s.av <= 0 ? ' disabled' : '') + '>' + (s.av <= 0 ? 'Out of stock' : 'Add to cart') + '</button>') + '</div>';
   }
   function card(i, locked){
@@ -251,10 +255,10 @@
       var k = kind(i), s = stockOf(i, locked), n = S.cart[i.id] || 0;
       return '<tr><td><button class="mini" data-a="detail" data-id="' + esc(i.id) + '" aria-label="Details">' + pic(i) + '</button></td>' +
         '<td class="nm"><b>' + esc(title(i)) + '</b><span>' + QUAL(k) + ' · SKU ' + sku(i) + '</span></td><td class="hide-s">' + s.html + '</td>' +
-        '<td style="text-align:right;font-weight:700">' + (locked ? '—' : money(i.price)) + '</td>' +
+        '<td style="text-align:right">' + (locked ? '—' : '<b>' + money(i.price) + '</b><div class="t2">Card ' + money(cardUnit(i.price)) + '</div>') + '</td>' +
         '<td style="text-align:right">' + (locked ? '' : '<input class="qin" type="number" min="0" max="' + Math.max(0, i.avail) + '" inputmode="numeric" data-q="' + esc(i.id) + '" value="' + (n || '') + '" placeholder="0"' + (s.av <= 0 ? ' disabled' : '') + ' aria-label="Quantity for ' + esc(title(i)) + '">') + '</td></tr>';
     }).join('');
-    return '<table class="qtable"><thead><tr><th></th><th>Product</th><th class="hide-s">Stock</th><th style="text-align:right">Price</th><th style="text-align:right">Qty</th></tr></thead><tbody>' + rows + '</tbody></table>' +
+    return '<table class="qtable"><thead><tr><th></th><th>Product</th><th class="hide-s">Stock</th><th style="text-align:right">Cash / Zelle</th><th style="text-align:right">Qty</th></tr></thead><tbody>' + rows + '</tbody></table>' +
       (locked ? '<div class="qbar"><span class="hint" style="margin:0">Sign in to see prices and order by quantity.</span>' + (S.st === 'in' ? '' : '<button class="btn" data-a="auth" data-v="signin">Sign in</button>') + '</div>'
         : '<div class="qbar"><span id="qsum" class="hint" style="margin:0">' + cartCount() + ' items in cart · ' + money(totals(cartLines().map(lineOf), exempt()).net) + '</span><button class="btn" data-a="cart">View cart</button></div>');
   }
@@ -275,11 +279,12 @@
         '<ul>' + (tt.items || []).map(function(l){ return '<li><span>' + l.qty + ' × ' + esc(l.model) + ' · ' + esc(l.label) + '</span><span>' + money(l.qty * l.price) + '</span></li>'; }).join('') + '</ul>' +
         (tt.disc ? '<div class="ordl"><span>Bulk discount (' + tt.pct + '%)</span><span>' + money(-tt.disc) + '</span></div>' : '') +
         '<div class="ordl"><span>' + (tt.rate ? 'Sales tax ' + tt.rate + '%' : 'Sales tax (resale certificate)') + '</span><span>' + money(tt.tax) + '</span></div>' +
-        (o.pay && o.pay.extra ? '<div class="ordl"><span>Card price</span><span>' + money(o.pay.extra) + '</span></div>' : '') +
-        '<div class="t"><span>' + (o.status === 'done' ? 'Paid' + (o.pay && o.pay.method ? ' · ' + esc(o.pay.method) : '') : 'Total') + '</span><span>' + money(o.status === 'done' && o.pay ? o.pay.amount : tt.total) + '</span></div>' +
+        (o.status === 'done' && o.pay && o.pay.credit ? '<div class="ordl"><span>Store credit used</span><span>' + money(-o.pay.credit) + '</span></div>' : '') +
+        (o.status === 'done' && o.pay && o.pay.extra ? '<div class="ordl"><span>Rest at cash / Zelle price</span><span>' + money(r2(tt.total - num(o.pay.credit))) + '</span></div>' : '') +
+        '<div class="t"><span>' + (o.status === 'done' ? 'Paid' + (o.pay && o.pay.method ? ' · ' + esc(o.pay.method) + (o.pay.extra ? ' (card price)' : '') : '') : 'Total, cash or Zelle') + '</span><span>' + money(o.status === 'done' && o.pay ? o.pay.amount : tt.total) + '</span></div>' +
         (o.priceNote ? '<p class="hint">' + esc(o.priceNote) + '</p>' : '') +
         (o.shopNote ? '<p class="hint">Note from 210 iParts: ' + esc(o.shopNote) + '</p>' : '') +
-        cl.map(function(x){ return '<p class="hint">Warranty claim for ' + esc(x.model) + ': <b>' + esc({open:'We’re checking it', ok:'Approved', no:'Not covered'}[x.status] || x.status) + '</b>' + (x.reply ? '. ' + esc(x.reply) : '') + '</p>'; }).join('') +
+        cl.map(function(x){ return '<p class="hint">Warranty claim for ' + esc(x.model) + ': <b>' + esc({open:'We’re checking it', credit:'Store credit added', ok:'Store credit added', no:'Not covered'}[x.status] || x.status) + (x.credit ? ' · ' + money(x.credit) : '') + '</b>' + (x.reply ? '. ' + esc(x.reply) : '') + '</p>'; }).join('') +
         '<div class="ordacts">' + (o.status === 'new' ? '<button class="link" style="color:var(--red)" data-a="cancel" data-id="' + esc(o.id) + '">Cancel order</button>' : '') +
         '<button class="link" data-a="invoice" data-id="' + esc(o.id) + '">' + (o.status === 'done' ? 'Receipt' : 'Print order') + '</button>' +
         (inWarr ? '<button class="link" data-a="claim" data-id="' + esc(o.id) + '">Report a bad screen</button>' : '') +
@@ -295,8 +300,8 @@
       '<div class="sub" style="margin-top:14px"><b style="color:#111">Sold to:</b> ' + esc(me.shop || o.shop) + ' · ' + esc(me.name || o.name) + ' · ' + esc(fmtPhone(me.phone || o.phone)) + (me.taxId ? ' · TX permit ' + esc(me.taxId) : '') + '</div>' +
       '<table><thead><tr><th>Product</th><th class="n">Qty</th><th class="n">Each</th><th class="n">Amount</th></tr></thead><tbody>' + rows +
       tl('Subtotal', money(tt.sub)) + (tt.disc ? tl('Bulk discount (' + tt.pct + '%)', money(-tt.disc)) : '') + tl(tt.rate ? 'Sales tax ' + tt.rate + '%' : 'Sales tax: exempt, resale certificate on file', money(tt.tax)) +
-      (o.pay && o.pay.extra ? tl('Card price', money(o.pay.extra)) : '') + tl(o.status === 'done' && o.pay ? 'Paid · ' + esc(o.pay.method || '') : 'Total', money(o.status === 'done' && o.pay ? o.pay.amount : tt.total), true) + '</tbody></table>' +
-      '<p class="fine"><b>Warranty:</b> ' + esc(c.warranty) + ' Report a bad screen within ' + num(c.warrantyDays) + ' days from My orders.</p>' +
+      (o.status === 'done' && o.pay && o.pay.credit ? tl('Store credit used', money(-o.pay.credit)) : '') + (o.status === 'done' && o.pay && o.pay.extra ? tl('Rest at cash / Zelle price', money(r2(tt.total - num(o.pay.credit)))) : '') + tl(o.status === 'done' && o.pay ? 'Paid · ' + esc(o.pay.method || '') + (o.pay.extra ? ' (card price)' : '') : 'Total, cash or Zelle (card price is higher)', money(o.status === 'done' && o.pay ? o.pay.amount : tt.total), true) + '</tbody></table>' +
+      '<p class="fine"><b>Warranty:</b> ' + esc(c.warranty) + ' Report a bad screen within ' + num(c.warrantyDays) + ' days from My orders. Aftermarket parts, not made by Apple. <b>Except for this warranty, screens are sold as is, without any implied warranty of merchantability or fitness for a particular purpose.</b> Full terms: 210iparts.com/terms.html</p>' +
       (o.status === 'done' ? '<p class="fine">Screens were tested and received in good condition at pickup.</p>' : '<div class="sig"><div>Received in good condition (signature)</div><div>Date</div></div>') + '</body></html>';
   }
   function printDoc(html){
@@ -318,7 +323,7 @@
         '<p class="hint">With a Texas sales tax permit, you can buy screens for resale tax-exempt. Fill out and sign a <a href="https://comptroller.texas.gov/forms/01-339.pdf" target="_blank" rel="noopener">Texas Resale Certificate (Form 01-339)</a>:</p><ul class="steplist"><li><b>Seller:</b> ' + esc(c.seller) + ', ' + esc(c.pickup) + '</li><li><b>Items:</b> “Cell phone replacement screens for resale in repairs”</li><li>Your 11-digit permit number, signature and date</li></ul>' +
         '<label class="filebtn"><input type="file" accept="image/*,application/pdf" id="certfile" data-a="certfile">' + (cert ? 'Replace your certificate photo' : 'Upload a photo of your certificate') + '</label><div class="err" id="cert-err" role="alert"></div>' +
         (cert && cert.img ? '<img class="certprev" src="' + esc(cert.img) + '" alt="Your resale certificate">' : '') + '<p class="hint">A clear phone photo works. We keep it on file as Texas requires, and only we can see it.</p>') + '</div></div>' +
-      '<div class="acct" style="grid-template-columns:1fr"><div class="box"><h3>Pickup and payment</h3><p class="hint" style="margin-top:6px">' + esc(c.pickup) + ' · ' + esc(c.hours) + '</p><p class="hint">Pay with Zelle, cash or card at pickup. Card payments pay the card price, ' + num(c.cardPct) + '% more.' + (approved() && c.zelle ? ' Zelle: <b>' + esc(c.zelle) + '</b>.' : '') + '</p></div></div></div>';
+      (credit() > 0 ? '<div class="acct" style="grid-template-columns:1fr"><div class="box"><h3>Store credit: ' + money(credit()) + '</h3><p class="hint" style="margin-top:6px">We take it off your next order at pickup. Store credit has no cash value.</p></div></div>' : '') + '<div class="acct" style="grid-template-columns:1fr"><div class="box"><h3>Pickup and payment</h3><p class="hint" style="margin-top:6px">' + esc(c.pickup) + ' · ' + esc(c.hours) + '</p><p class="hint">Pay with cash, Zelle or card at pickup. Every screen shows a card price and a lower cash and Zelle price.' + (approved() && c.zelle ? ' Zelle: <b>' + esc(c.zelle) + '</b>.' : '') + '</p></div></div></div>';
   }
   function compressImage(file, cb){
     if (!file) return cb('Pick a photo.');
@@ -357,8 +362,8 @@
     var i = itemById(id); if (!i) return;
     closeDetail();
     var k = kind(i), c = cfg(), locked = !approved(), s = stockOf(i, locked), fits = SHARED[i.model + '|' + k] || [i.model];
-    var rows = [['Quality', KIND(k)], ['Type', k === 'oled' ? 'Soft (flexible) OLED assembly' : 'Incell LCD assembly, touch built in'], ['Fits', fits.join(', ')], ['SKU', sku(i)], ['Warranty', num(c.warrantyDays) + ' days, defects only'], ['Pickup', 'San Antonio. Test it at the counter before you pay.']];
-    var bul = k === 'oled' ? ['Flexible OLED panel with deep blacks and rich color', 'Closest look and feel to the original screen', 'Screen and touch come assembled'] : ['LCD with the touch layer built in', 'Good brightness at a budget price', 'Screen and touch come assembled'];
+    var rows = [['Quality', KIND(k)], ['Type', k === 'oled' ? 'Aftermarket soft (flexible) OLED assembly' : 'Aftermarket Incell LCD assembly, touch built in'], ['Made by', (c.brand || 'Third-party maker') + ' · not made by Apple'], ['Fits', fits.join(', ')], ['SKU', sku(i)], ['Warranty', num(c.warrantyDays) + ' days, defects only'], ['Pickup', 'San Antonio. Test it at the counter before you pay.']];
+    var bul = k === 'oled' ? ['Flexible OLED panel with deep blacks and rich color', 'Thin and bright', 'Screen and touch come assembled'] : ['LCD with the touch layer built in', 'Good brightness at a budget price', 'Screen and touch come assembled'];
     var el = document.createElement('div'); el.className = 'scrim center'; detail = el; el.dataset.id = id;
     el.innerHTML = '<div class="pd" role="dialog" aria-modal="true" aria-labelledby="pd-h"><button class="x" data-close aria-label="Close">×</button><div class="pdg">' +
       '<div class="zoom" id="pd-z">' + pic(i) + '</div>' +
@@ -381,9 +386,9 @@
     el.innerHTML = '<div class="scrim" data-close></div><aside class="drawer" role="dialog" aria-modal="true" aria-labelledby="cart-h"><div class="dh"><h2 id="cart-h">Cart (' + cartCount() + ')</h2><button class="x" data-close aria-label="Close">×</button></div>' +
       (lines.length ? '<div class="db">' + lines.map(function(l){ var k = kind(l.item); return '<div class="line"><div class="mini">' + pic(l.item) + '</div><div class="nm">' + esc(title(l.item)) + '<span>' + QUAL(k) + ' · ' + money(l.item.price) + ' each</span></div><div class="qty"><button data-a="q" data-id="' + esc(l.item.id) + '" data-v="-1" aria-label="One less">−</button><b>' + l.qty + '</b><button data-a="q" data-id="' + esc(l.item.id) + '" data-v="1" aria-label="One more"' + (l.qty >= l.item.avail ? ' disabled' : '') + '>+</button></div><div class="lt">' + money(l.qty * l.item.price) + '</div></div>'; }).join('') +
         (tiers().length ? '<div class="notice">' + (T.pct ? '<b>' + T.pct + '% off</b> your ' + T.oledQty + ' Soft OLED screens.' + (nx ? ' Add ' + (nx.n - T.oledQty) + ' more for ' + nx.pct + '% off.' : '') : (nx ? 'Add ' + (nx.n - T.oledQty) + ' more Soft OLED screens to get ' + nx.pct + '% off them.' : '')) + '</div>' : '') +
-        '<div class="field"><label for="rv-note">Note or PO number (optional)</label><textarea id="rv-note" maxlength="400"></textarea></div>' +
-        '<p class="hint">Pickup only at ' + esc(c.pickup) + '. We confirm stock and let you know when it’s ready. Pay at pickup with Zelle' + (c.zelle ? ' (' + esc(c.zelle) + ')' : '') + ', cash or card. Card price: ' + money(r2(T.total + cardExtra(T))) + '. Test your screens at the counter. <a href="terms.html" target="_blank">Terms and warranty</a>.</p></div>' +
-        '<div class="df"><div class="tot"><div><span>Subtotal</span><span>' + money(T.sub) + '</span></div>' + (T.disc ? '<div class="ok"><span>Bulk discount (' + T.pct + '%)</span><span>' + money(-T.disc) + '</span></div>' : '') + '<div><span>' + (T.rate ? 'Sales tax ' + T.rate + '%' : 'Sales tax (resale certificate on file)') + '</span><span>' + money(T.tax) + '</span></div><div class="big"><span>Total, cash or Zelle</span><span>' + money(T.total) + '</span></div></div><button class="btn full" id="rv-send" style="margin-top:12px">Place order · ' + money(T.total) + '</button><div class="err" id="rv-err" role="alert"></div></div>'
+        (credit() > 0 ? '<div class="notice">You have <b>' + money(credit()) + ' store credit</b>. We take it off at pickup.</div>' : '') + '<div class="field"><label for="rv-note">Note or PO number (optional)</label><textarea id="rv-note" maxlength="400"></textarea></div>' +
+        '<p class="hint">Pickup only at ' + esc(c.pickup) + '. We confirm stock and let you know when it’s ready. Pay at pickup with cash, Zelle' + (c.zelle ? ' (' + esc(c.zelle) + ')' : '') + ' or card. Test your screens at the counter. <a href="terms.html" target="_blank">Terms and warranty</a>.</p></div>' +
+        '<div class="df"><div class="tot"><div><span>Subtotal</span><span>' + money(T.sub) + '</span></div>' + (T.disc ? '<div class="ok"><span>Bulk discount (' + T.pct + '%)</span><span>' + money(-T.disc) + '</span></div>' : '') + '<div><span>' + (T.rate ? 'Sales tax ' + T.rate + '%' : 'Sales tax (resale certificate on file)') + '</span><span>' + money(T.tax) + '</span></div><div class="big"><span>Total, cash or Zelle</span><span>' + money(T.total) + '</span></div><div><span>Total with a card (credit or debit)</span><span>' + money(r2(T.total + cardExtra(T))) + '</span></div></div><button class="btn full" id="rv-send" style="margin-top:12px">Place order · ' + money(T.total) + '</button><div class="err" id="rv-err" role="alert"></div></div>'
       : '<div class="db"><div class="empty"><h3>Your cart is empty</h3><p>Add screens to get started.</p></div></div>') + '</aside>';
     document.body.appendChild(el);
     el.addEventListener('click', function(e){ if (e.target.closest('[data-close]')) closeDrawer(); });
@@ -423,7 +428,7 @@
     var el = document.createElement('div'), c = cfg(); dlg = el; el.className = 'scrim center';
     var opts = (o.final || o).items.map(function(l, n){ return '<option value="' + n + '">' + esc(l.model) + ' · ' + esc(l.label) + '</option>'; }).join('');
     el.innerHTML = '<div class="dlg" role="dialog" aria-modal="true" aria-labelledby="cl-h"><div style="display:flex;justify-content:space-between;align-items:center"><h2 id="cl-h">Report a bad screen</h2><button class="x" data-close aria-label="Close">×</button></div>' +
-      '<p class="hint">Order ' + esc(o.code) + '. Covered: defects within ' + num(c.warrantyDays) + ' days. Not covered: cracks, pressure marks, lines from damage, water or flex damage.</p>' +
+      '<p class="hint">Order ' + esc(o.code) + '. Covered: defects within ' + num(c.warrantyDays) + ' days. Not covered: cracks, pressure marks, lines from damage, water or flex damage. If it’s covered, you get store credit for what you paid.</p>' +
       '<div class="field"><label for="cl-it">Which screen</label><select id="cl-it" class="selin" style="padding-top:22px">' + opts + '</select></div>' +
       '<div class="field"><label for="cl-why">What’s wrong with it?</label><textarea id="cl-why" maxlength="400" placeholder="For example: no touch on the bottom, or flickers when dimmed"></textarea></div>' +
       '<label class="filebtn"><input type="file" accept="image/*" id="cl-ph">Add a photo (optional)</label><img id="cl-prev" class="certprev" alt="" style="display:none">' +
@@ -484,7 +489,7 @@
       '<div class="field"><label for="ap-tax">Texas sales tax permit # (optional)</label><input id="ap-tax" maxlength="30" inputmode="numeric"></div>' +
       (existing ? '' : '<div class="field"><label for="em">Email</label><input id="em" type="email" autocomplete="email"></div><div class="field"><label for="pw">Create a password (8+ characters)</label><input id="pw" type="password" autocomplete="new-password"></div>') +
       '<p class="hint">Buying tax-exempt? After you sign up, upload a signed Texas Resale Certificate (Form 01-339) in your account. Until then, ' + num(cfg().taxRate) + '% sales tax is added.</p>' +
-      '<label class="chk"><input type="checkbox" id="ap-ok"><span>I run a repair or phone business, and I agree to the <a href="terms.html" target="_blank">terms and warranty</a>.</span></label>' +
+      '<label class="chk"><input type="checkbox" id="ap-ok"><span>I run a repair or phone business. I agree to the <a href="terms.html" target="_blank">terms, warranty and privacy notice</a>, and to calls or texts from 210 iParts about my account and orders.</span></label>' +
       '<button class="btn full" style="margin-top:12px" data-a="' + (existing ? 'finish' : 'apply') + '">Create account</button><div class="err" id="err" role="alert"></div>';
   }
   function val(id){ var e = document.getElementById(id); return e ? e.value.trim() : ''; }
