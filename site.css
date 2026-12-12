@@ -38,7 +38,7 @@ img{display:block;max-width:100%}
 .cartbtn .n{position:absolute;top:2px;left:22px;min-width:18px;height:18px;border-radius:9px;background:var(--red);color:#fff;font-size:11px;font-weight:700;display:flex;align-items:center;justify-content:center;padding:0 5px}
 .burger{display:none;width:40px;height:40px;border-radius:8px;align-items:center;justify-content:center;margin-left:-6px}
 .burger:hover{background:var(--bg)}
-@media (max-width:900px){.hdr>.w{flex-wrap:wrap;height:auto;padding-top:10px;padding-bottom:10px;gap:8px 10px}.burger{display:flex}.srch{order:3;flex-basis:100%;max-width:none;height:42px}.hl .t{display:none}.hl small{display:none}.logo{font-size:22px}.hl.solid{padding:8px 12px}}
+@media (max-width:900px){.hdr>.w{flex-wrap:wrap;height:auto;padding-top:10px;padding-bottom:10px;gap:8px 10px}.burger{display:flex}.srch{order:3;flex-basis:100%;max-width:none;height:42px}.hl .t{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}.hl small{display:none}.logo{font-size:22px}.hl.solid{padding:8px 12px}}
 
 /* category nav */
 .nav{background:#fff;border-bottom:1px solid var(--line);position:relative}
@@ -281,7 +281,7 @@ body.soon .tb,body.soon .hdr,body.soon .nav,body.soon footer{display:none}
 /* footer */
 footer{background:#0f1012;color:#a9adb5;font-size:13px;margin-top:40px}
 .fcols{display:grid;grid-template-columns:1.3fr repeat(3,1fr);gap:24px;padding:36px 0 24px}
-.fcols h5{font-size:13px;color:#fff;font-weight:700;margin-bottom:10px}
+.fcols h5,.fcols h2{font-size:13px;color:#fff;font-weight:700;margin-bottom:10px}
 .fcols a,.fcols button{display:block;color:#c9ccd2;font-size:13px;margin:7px 0;text-align:left}
 .fcols a:hover,.fcols button:hover{color:#fff;text-decoration:underline}
 .fcols p{margin:6px 0;line-height:1.5}
@@ -290,3 +290,4 @@ footer{background:#0f1012;color:#a9adb5;font-size:13px;margin-top:40px}
 @media (max-width:760px){.fcols{grid-template-columns:1fr 1fr}.fcols>div:first-child{grid-column:1/-1}}
 @media print{.tb,.hdr,.nav,footer,.toast{display:none}}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+#app{min-height:100vh;min-height:100svh}

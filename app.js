@@ -112,8 +112,8 @@
       (signed ? '<span>' + (first ? 'Hi, ' + esc(first) : 'Signed in') + '</span><button data-a="signout">Sign out</button>' : '<button data-a="auth" data-v="signin">Sign in</button><button data-a="auth" data-v="apply">Create account</button>');
     var h;
     if (!signed) h = '<button class="hl" data-a="auth" data-v="signin">' + ICON.user + '<span class="t"><small>Wholesale</small><b>Sign in</b></span></button><button class="hl solid" data-a="auth" data-v="apply">Create account</button>';
-    else if (approved()) h = '<button class="hl" data-a="view" data-v="account" aria-label="Account">' + ICON.user + '<span class="t"><small>' + esc(first || 'Account') + '</small><b>Account</b></span></button><button class="hl" data-a="view" data-v="orders" aria-label="Orders">' + ICON.box + '<span class="t"><small>Track</small><b>Orders</b></span></button>' +
-      '<button class="hl cartbtn" data-a="cart" aria-label="Cart, ' + n + ' items">' + ICON.cart + (n ? '<span class="n">' + n + '</span>' : '') + '<span class="t"><small>' + n + ' item' + (n === 1 ? '' : 's') + '</small><b>' + money(totals(cartLines().map(lineOf), exempt()).net) + '</b></span></button>';
+    else if (approved()) h = '<button class="hl" data-a="view" data-v="account">' + ICON.user + '<span class="t"><small>' + esc(first || 'Account') + '</small><b>Account</b></span></button><button class="hl" data-a="view" data-v="orders">' + ICON.box + '<span class="t"><small>Track</small><b>Orders</b></span></button>' +
+      '<button class="hl cartbtn" data-a="cart">' + ICON.cart + (n ? '<span class="n" aria-hidden="true">' + n + '</span>' : '') + '<span class="sr">Cart, </span><span class="t"><small>' + n + ' item' + (n === 1 ? '' : 's') + ' </small><b>' + money(totals(cartLines().map(lineOf), exempt()).net) + '</b></span></button>';
     else h = '<button class="hl" data-a="view" data-v="account">' + ICON.user + '<span class="t"><small>Waiting for approval</small><b>Account</b></span></button>';
     $('#hact').innerHTML = h;
     var on = function(v){ return S.navOn === v ? ' aria-current="true"' : ''; };
@@ -160,7 +160,7 @@
   function pvBar(on){ var e = document.getElementById('pvbar'); if (on && !e) { e = document.createElement('div'); e.id = 'pvbar'; e.setAttribute('role', 'status'); e.innerHTML = '<b>Preview</b> Only you can see this. It’s closed to everyone else.'; document.body.appendChild(e); } else if (!on && e) e.remove(); }
   function render(){
     var app = $('#app'), live = isLive();
-    if (!S.pubLoaded || (!live && S.pvPending)) { document.body.classList.remove('soon'); header(); app.innerHTML = '<div class="w"><div class="grid" style="margin-top:30px">' + '<div class="skel"></div>'.repeat(4) + '</div></div>'; return; }
+    if (!S.pubLoaded || (!live && S.pvPending && !S.pubErr)) { document.body.classList.remove('soon'); header(); app.innerHTML = '<div class="w"><div class="grid" style="margin-top:30px">' + '<div class="skel"></div>'.repeat(4) + '</div></div>'; return; }
     if (S.pubErr && !live) { header(); app.innerHTML = '<div class="w">' + state('Couldn’t load', 'Check your internet connection and reload the page.') + '</div>'; return; }
     var closed = !live && !S.preview;
     document.body.classList.toggle('soon', closed); robots(!live); pvBar(!live && S.preview);
@@ -610,7 +610,7 @@
   /* ---------- data ---------- */
   function listenPublic(){
     var db = firebase.firestore();
-    unsubs.push(db.doc('public/wscatalog').onSnapshot(function(snap){ var d = (snap.exists && snap.data()) || {}; S.pub = d.items || []; S.pubSet = d.set || {}; S.pubLoaded = true; S.pubErr = false; if (S.pubSet.live !== true && PV && (!S.pvDone || S.pubSet.ph !== S.pvHash)) { S.pvDone = true; S.pvHash = S.pubSet.ph; S.pvPending = true; checkPreview(); } render(); }, function(){ S.pubLoaded = true; S.pubErr = true; render(); }));
+    unsubs.push(db.doc('public/wscatalog').onSnapshot(function(snap){ var d = (snap.exists && snap.data()) || {}; S.pub = d.items || []; S.pubSet = d.set || {}; S.pubLoaded = true; S.pubErr = false; if (S.pubSet.live !== true && PV && (!S.pvDone || S.pubSet.ph !== S.pvHash)) { S.pvDone = true; S.pvHash = S.pubSet.ph; S.pvPending = true; checkPreview(); } render(); }, function(){ S.pubLoaded = true; S.pubErr = true; S.pvPending = false; render(); }));
     unsubs.push(db.doc('public/wsimg').onSnapshot(function(snap){ var d = (snap.exists && snap.data()) || {}; S.photos = {g:d.g || {}, i:d.i || {}}; render(); }, function(){}));
   }
   function listen(u){
@@ -640,7 +640,7 @@
     }, function(){}));
   }
 
-  if (!window.firebase) { S.st = 'nodb'; S.pubLoaded = true; S.pubErr = true; render(); return; }
+  if (!window.firebase) { S.st = 'nodb'; S.pubLoaded = true; S.pubErr = true; S.pvPending = false; render(); return; }
   firebase.initializeApp(FB_CONFIG);
   try { if (firebase.appCheck) firebase.appCheck().activate(new firebase.appCheck.ReCaptchaEnterpriseProvider(RECAPTCHA_KEY), true); } catch(e) {}
   firebase.auth().onAuthStateChanged(function(u){
