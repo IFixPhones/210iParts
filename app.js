@@ -6,7 +6,7 @@
   var DEF = {name:'210 iParts', phone:'(210) 773-3548', pickup:'9055 Marbach Rd, Suite 105, San Antonio, TX 78245', hours:'Mon–Sat 10am–8pm · Sun 12–6pm', brand:'', warrantyDays:30,
     warranty:'30-day warranty on every screen for defects: no image, no touch, dead pixels or flicker that shows up in normal use. Not covered: cracks, pressure marks, lines or spots from damage, water damage, bent or torn flex cables, or a screen damaged during or after install. A covered screen gets store credit for what you paid. No swaps, no cash or card refunds. Test every screen before you install it.',
     tiers:[], cardPct:3, taxRate:8.25, seller:'UBRINGIFIX INC'};
-  var S = {st:'loading', view:'home', grade:'all', series:'all', model:'', stockOnly:false, sort:'model', layout:'grid', q:'', cart:{}, items:[], pub:[], pubSet:{}, set:{}, photos:{g:{}, i:{}}, orders:[], claims:[], me:null, cert:null, user:null};
+  var S = {st:'loading', view:'home', grade:'all', series:'all', model:'', stockOnly:false, sort:'model', layout:'grid', q:'', cart:{}, items:[], pub:[], pubSet:{}, set:{}, photos:{g:{}, i:{}}, orders:[], claims:[], me:null, cert:null, user:null, dlv:'pickup', shipTo:null, rates:null, rateSvc:'', ratesKey:'', ratesBusy:false};
   var unsubs = [], shopUnsubs = [];
 
   /* ---------- helpers ---------- */
@@ -65,17 +65,112 @@
   function tierFor(n){ var p = 0; tiers().forEach(function(t){ if (n >= t.n) p = t.pct; }); return p; }
   function nextTier(n){ return tiers().filter(function(t){ return t.n > n; })[0]; }
   /* order math (any bulk deal applies to Soft OLED only, and only if one is set in Tickets) */
-  function totals(lines, ex){
+  /* sh = {fee, state} when shipping. Texas tax only on orders picked up or shipped to Texas; shipping is taxed with the screens. */
+  function totals(lines, ex, sh){
     var sub = 0, oledSub = 0, oledQty = 0;
     lines.forEach(function(l){ var a = l.qty * l.price; sub += a; if (l.grade === 'oled') { oledSub += a; oledQty += l.qty; } });
     sub = r2(sub); oledSub = r2(oledSub);
-    var pct = tierFor(oledQty), disc = pct ? rHE(oledSub * pct / 100) : 0, net = r2(sub - disc);
-    var rate = ex ? 0 : num(cfg().taxRate), tax = rate ? rHE(net * rate / 100) : 0, total = r2(net + tax);
-    return {sub:sub, oledQty:oledQty, oledSub:oledSub, pct:pct, disc:disc, net:net, rate:rate, tax:tax, total:total};
+    var pct = tierFor(oledQty), disc = pct ? rHE(oledSub * pct / 100) : 0, net = r2(sub - disc), fee = sh ? r2(Math.max(0, num(sh.fee))) : 0;
+    var rate = (ex || (sh && sh.state && sh.state !== 'TX')) ? 0 : num(cfg().taxRate), tax = rate ? rHE((net + fee) * rate / 100) : 0, total = r2(net + fee + tax);
+    return {sub:sub, oledQty:oledQty, oledSub:oledSub, pct:pct, disc:disc, net:net, shipFee:fee, rate:rate, tax:tax, total:total};
   }
   /* card price: same math as the shop's Square checkout */
-  function cardExtra(T){ var p = num(cfg().cardPct); if (!p || !T.total) return 0; var fee = rHE(T.total * p / 100); if (!T.rate) return fee; return r2(fee + rHE((T.net + fee) * T.rate / 100) - T.tax); }
+  function cardExtra(T){ var p = num(cfg().cardPct); if (!p || !T.total) return 0; var fee = rHE(T.total * p / 100); if (!T.rate) return fee; return r2(fee + rHE((T.net + num(T.shipFee) + fee) * T.rate / 100) - T.tax); }
   function cardUnit(v){ var p = num(cfg().cardPct); if (!p) return v; var rate = exempt() ? 0 : num(cfg().taxRate); return r2(v + rHE((v + (rate ? rHE(v * rate / 100) : 0)) * p / 100)); }
+  /* ---------- shipping and online payment (both off until they're set up in Tickets) ---------- */
+  function fnLink(){ var u = String(cfg().fn || ''); return /^https:\/\/[a-z0-9-]+(\.[a-z0-9-]+)*\.twil\.io\/[A-Za-z0-9\/_-]*$/i.test(u) ? u : ''; }
+  function shipOn(){ return cfg().shipOn === true && !!fnLink(); }
+  function payOn(){ var c = cfg(); return c.payOn === true && !!fnLink() && /^[A-Za-z0-9-]{6,80}$/.test(String(c.sqApp || '')) && /^[A-Za-z0-9]{6,40}$/.test(String(c.sqLoc || '')); }
+  function acTok(){ try { return firebase.appCheck ? firebase.appCheck().getToken().then(function(r){ return (r && r.token) || ''; }, function(){ return ''; }) : Promise.resolve(''); } catch(e) { return Promise.resolve(''); } }
+  function callFn(action, data){
+    if (!fnLink() || !S.user) return Promise.reject(new Error('This isn’t available right now. Call ' + cfg().phone + '.'));
+    return Promise.all([S.user.getIdToken(), acTok()]).then(function(r){
+      return fetch(fnLink(), {method:'POST', body:new URLSearchParams({token:r[0], ac:r[1], action:action, data:JSON.stringify(data || {})})}).catch(function(){ var e = new Error('Couldn’t connect. Check your internet and try again.'); e.net = true; throw e; });
+    }).then(function(r){ return r.json().catch(function(){ return {}; }).then(function(j){ if (!r.ok) { var e = new Error(j.error || 'Something went wrong. Try again.'); e.status = r.status; e.unsure = !!j.unsure; throw e; } return j; }); });
+  }
+  var SHIPF = [['name', 'Name', 60, 'name'], ['company', 'Shop name', 60, 'organization'], ['street1', 'Street address', 80, 'address-line1'], ['street2', 'Suite or unit (optional)', 60, 'address-line2'], ['city', 'City', 50, 'address-level2'], ['state', 'State', 2, 'address-level1'], ['zip', 'ZIP', 10, 'postal-code'], ['phone', 'Phone', 20, 'tel']];
+  function shipTo(){
+    if (!S.shipTo) {
+      var saved = null; try { saved = JSON.parse(localStorage.getItem('w210_ship_' + S.user.uid) || 'null'); } catch(e) {}
+      var me = S.me || {};
+      S.shipTo = saved || {name:me.name || '', company:me.shop || '', street1:me.address || '', street2:'', city:me.city || '', state:'TX', zip:me.zip || '', phone:me.phone || ''};
+    }
+    return S.shipTo;
+  }
+  function shipState(){ return String(shipTo().state || '').trim().toUpperCase(); }
+  function ratesKey(){ return cartCount() + '|' + SHIPF.map(function(f){ return String(shipTo()[f[0]] || '').trim().toLowerCase(); }).join('|'); }
+  function pickedRate(){ if (S.dlv !== 'ship' || !S.rates || S.ratesKey !== ratesKey()) return null; return S.rates.filter(function(r){ return r.svc === S.rateSvc; })[0] || null; }
+  function cartShip(){ if (!shipOn() || S.dlv !== 'ship') return null; var r = pickedRate(); return {fee:r ? r.price : 0, state:shipState()}; }
+  function daysTxt(d){ d = num(d); return d ? (d === 1 ? '1 business day' : d + ' business days') : ''; }
+  function getRates(){
+    var t = shipTo(), err = drawer && $('#sh-err', drawer), miss = !t.name.trim() || !t.street1.trim() || !t.city.trim();
+    var say = function(m){ if (err) err.textContent = m; };
+    if (miss) return say('Fill in the name, street and city.');
+    if (!/^[A-Za-z]{2}$/.test(String(t.state).trim())) return say('Use the 2-letter state, like TX.');
+    if (!/^\d{5}(-\d{4})?$/.test(String(t.zip).trim())) return say('Use a 5-digit ZIP code.');
+    var key = ratesKey(); S.ratesBusy = true; S.rates = null; S.rateSvc = ''; openCart(true);
+    callFn('rates', {to:t, qty:cartCount()}).then(function(j){
+      S.ratesBusy = false; S.rates = j.rates || []; S.ratesKey = key; S.rateSvc = S.rates.length ? S.rates[0].svc : '';
+      try { localStorage.setItem('w210_ship_' + S.user.uid, JSON.stringify(t)); } catch(e) {}
+      openCart(true); var r0 = drawer && $('#rates', drawer); if (r0) r0.scrollIntoView({block:'nearest'});
+    }, function(e){ S.ratesBusy = false; openCart(true); var er = drawer && $('#sh-err', drawer); if (er) er.textContent = e.message; });
+  }
+  function shipHtml(){
+    var t = shipTo(), busy = S.ratesBusy, fresh = S.rates && S.ratesKey === ratesKey();
+    return '<div class="shipf"><p class="lbl">Ship to</p>' + SHIPF.map(function(f){ return '<div class="field' + (f[0] === 'state' ? ' half' : f[0] === 'zip' ? ' half r' : '') + '"><label for="sh-' + f[0] + '">' + f[1] + '</label><input id="sh-' + f[0] + '" data-sh="' + f[0] + '" maxlength="' + f[2] + '" autocomplete="shipping ' + f[3] + '"' + (f[0] === 'zip' || f[0] === 'phone' ? ' inputmode="' + (f[0] === 'zip' ? 'numeric' : 'tel') + '"' : '') + (f[0] === 'state' ? ' autocapitalize="characters"' : '') + ' value="' + esc(t[f[0]] || '') + '"></div>'; }).join('') +
+      '<button class="btn ghost full" data-a="rates" style="margin-top:12px"' + (busy ? ' disabled' : '') + '>' + (busy ? 'Getting prices…' : fresh ? 'Update shipping options' : 'See shipping options') + '</button><div class="err" id="sh-err" role="alert"></div><div id="shiprates" aria-live="polite">' + ratesHtml() + '</div></div>';
+  }
+  function ratesHtml(){
+    var fresh = S.rates && S.ratesKey === ratesKey();
+    if (fresh) return S.rates.length ? '<div class="rates" id="rates" role="radiogroup" aria-label="Shipping options">' + S.rates.map(function(r){ return '<label class="ropt"><input type="radio" name="rate" data-a2="rate" value="' + esc(r.svc) + '"' + (r.svc === S.rateSvc ? ' checked' : '') + '><span><b>' + esc(r.carrier) + ' ' + esc(r.name) + '</b>' + (r.days ? '<small>About ' + daysTxt(r.days) + '</small>' : '') + '</span><em>' + money(r.price) + '</em></label>'; }).join('') + '</div><p class="hint">Ships after you pay. Shipping is charged once per order.</p>' : '';
+    return S.rates ? '<p class="hint">You changed the address or cart. Get shipping options again.</p>' : '';
+  }
+  /* what's left to pay on a confirmed order */
+  function dueOf(o){ var f = o.final || {}; return {due:num(f.due != null ? f.due : f.total), card:num(f.cardDue), credit:num(f.credit)}; }
+  function isShip(o){ return !!(o.ship && o.ship.m === 'ship'); }
+  function safeUrl(u){ u = String(u || ''); return /^https:\/\/[^\s"'<>]+$/.test(u) ? u : ''; }
+  var sqLoad = null;
+  function loadSquare(){
+    if (window.Square) return Promise.resolve();
+    if (sqLoad) return sqLoad;
+    sqLoad = new Promise(function(ok, no){ var sc = document.createElement('script'); sc.src = cfg().sqEnv === 'sandbox' ? 'https://sandbox.web.squarecdn.com/v1/square.js' : 'https://web.squarecdn.com/v1/square.js'; sc.onload = function(){ ok(); }; sc.onerror = function(){ sqLoad = null; no(new Error('Couldn’t load the card form. Check your internet and try again.')); }; document.head.appendChild(sc); });
+    return sqLoad;
+  }
+  function payBox(o){
+    closeDlg();
+    var c = cfg(), d = dueOf(o), me = S.me || {}, el = document.createElement('div'), card = null, busy = false; dlg = el; el.className = 'scrim center';
+    el.innerHTML = '<div class="dlg" role="dialog" aria-modal="true" aria-labelledby="pay-h"><div style="display:flex;justify-content:space-between;align-items:center"><h2 id="pay-h">Pay for order ' + esc(o.code) + '</h2><button class="x" data-close aria-label="Close">×</button></div>' +
+      '<div class="tot" style="margin-top:12px">' + (d.credit ? '<div class="ok"><span>Store credit used</span><span>' + money(-d.credit) + '</span></div>' : '') + '<div class="big"><span>Card price (credit or debit)</span><span>' + money(d.card) + '</span></div></div>' +
+      '<div id="sq-card" class="sqcard" aria-busy="true"><p class="hint">Loading the card form…</p></div>' +
+      '<button class="btn full" id="pay-go" disabled>Pay ' + money(d.card) + '</button><div class="err" id="pay-err" role="alert"></div>' +
+      '<p class="hint">🔒 Secured by Square. We never see or store your card number.' + (c.zelle ? ' Rather pay the cash price? Zelle <b>' + money(d.due) + '</b> to ' + esc(c.zelle) + ' with <b>' + esc(o.code) + '</b> in the memo.' : '') + '</p></div>';
+    document.body.appendChild(el);
+    var err = $('#pay-err', el), go = $('#pay-go', el);
+    el.addEventListener('click', function(e){ if (!busy && (e.target === el || e.target.closest('[data-close]'))) { closeDlg(); if (card) try { card.destroy(); } catch(x) {} } });
+    loadSquare().then(function(){
+      var pay = window.Square.payments(c.sqApp, c.sqLoc);
+      return pay.card().then(function(cd){ card = cd; $('#sq-card', el).innerHTML = ''; return cd.attach('#sq-card'); });
+    }).then(function(){ $('#sq-card', el).removeAttribute('aria-busy'); go.disabled = false; }, function(e){ $('#sq-card', el).innerHTML = ''; err.textContent = (e && e.message && /internet/.test(e.message)) ? e.message : 'The card form didn’t load. Try again, or call ' + c.phone + '.'; });
+    go.addEventListener('click', function(){
+      if (!card || busy) return;
+      busy = true; go.disabled = true; go.textContent = 'Paying…'; err.textContent = '';
+      var nm = String(me.name || '').trim().split(/\s+/);
+      card.tokenize({amount:d.card.toFixed(2), currencyCode:'USD', intent:'CHARGE', customerInitiated:true, sellerKeyedIn:false, billingContact:{givenName:nm[0] || '', familyName:nm.slice(1).join(' '), email:String(S.user.email || ''), countryCode:'US'}}).then(function(r){
+        if (!r || r.status !== 'OK') { var m = r && r.errors && r.errors[0] && r.errors[0].message; throw new Error(m ? 'Check your card details. ' + m : 'Check your card details and try again.'); }
+        return callFn('pay', {orderId:o.id, method:'card', source:r.token});
+      }).then(function(j){
+        if (j.saved === false) firebase.firestore().doc('wsorders/' + o.id).update({payClaim:{id:String(j.paymentId), m:'card', at:Date.now()}}).catch(function(){});
+        busy = false; closeDlg(); try { card.destroy(); } catch(x) {}
+        toast('Paid ' + money(j.amount) + '. Thank you!');
+        push('210 iParts paid online ' + o.code, ((S.me || {}).shop || '') + ' · ' + money(j.amount) + ' by card');
+      }).catch(function(e){
+        busy = false; go.textContent = 'Pay ' + money(d.card);
+        var unsure = e && (e.unsure || e.net || e.status >= 500) && !/card details/.test(e.message || '');
+        if (unsure) { go.disabled = true; err.textContent = 'We couldn’t confirm the payment. Please don’t pay again yet. Check My orders in a minute, or call ' + c.phone + '.'; return; }
+        go.disabled = false; err.textContent = (e && e.message) || 'The payment didn’t go through. Try again.';
+      });
+    });
+  }
   function priceHtml(v){ return '<div class="price">' + money(v) + '<small>cash / Zelle</small></div><div class="cprice">Card price ' + money(cardUnit(v)) + '</div>'; }
   function stockOf(i, locked){ var av = locked ? (i.inStock ? 5 : 0) : i.avail; return {av:av, html: av <= 0 ? '<span class="stock out">Out of stock</span>' : (!locked && av <= 3) ? '<span class="stock low">Low stock · ' + av + ' left</span>' : '<span class="stock">In stock</span>'}; }
   function count(fn){ return list().filter(fn).length; }
@@ -166,6 +261,7 @@
     var closed = !live && !S.preview;
     document.body.classList.toggle('soon', closed); robots(!live); pvBar(!live && S.preview);
     if (closed) { closeDlg(); closeDrawer(); closeDetail(); closeMenu(); app.innerHTML = soonView(); return; }
+    var tbl = $('#tbl'), fsh = $('#fship'), so = shipOn(); if (tbl) tbl.textContent = 'Wholesale for repair shops · ' + (so ? 'Pickup or shipping' : 'Pickup only') + ' · San Antonio, TX'; if (fsh) fsh.textContent = 'Wholesale iPhone screens for repair shops. ' + (so ? 'Pickup in San Antonio or shipping across the US.' : 'Pickup only.');
     header();
     if (S.st === 'loading') { app.innerHTML = '<div class="w"><div class="grid" style="margin-top:30px">' + '<div class="skel"></div>'.repeat(4) + '</div></div>'; return; }
     if (S.st === 'nodb') { app.innerHTML = '<div class="w">' + state('Couldn’t load', 'Check your internet connection and reload the page.') + '</div>'; return; }
@@ -211,11 +307,11 @@
       ['Who can buy?', 'Repair shops and phone businesses. Create an account with your shop details. We usually review new shops within one business day.'],
       ['Are these original Apple parts?', 'No. All screens are aftermarket parts, not made by Apple. After install, iPhone may show a message that it can’t verify the display. That’s normal for non-Apple screens.'],
       ['Soft OLED, Hard OLED or Incell?', 'Soft OLED is the closest to the original screen: thin, bright and flexible. Hard OLED has real OLED color and deep blacks, but the panel is rigid and a little thicker, and it costs less. Incell is an LCD with touch built in. It’s the budget option, and it isn’t as bright or sharp as OLED.'],
-      ['Do you ship?', 'Not right now. Orders are pickup only at ' + esc(c.pickup) + ', so you can test your screens at the counter.'],
-      ['How do I pay?', 'At pickup, with cash, Zelle or card. Every screen shows two prices: the card price, and a lower price for cash or Zelle. The card price is the same for credit and debit cards. For Zelle, we hand over the order once the payment shows in our bank.'],
+      shipOn() ? ['Do you ship?', 'Yes, anywhere in the US. Choose <b>Ship to me</b> in your cart to see live USPS, UPS and FedEx prices, and pick the one you want. We ship after your payment clears. Shipped orders to Texas are taxed, including shipping. Out of state, no Texas tax.'] : ['Do you ship?', 'Not right now. Orders are pickup only at ' + esc(c.pickup) + ', so you can test your screens at the counter.'],
+      ['How do I pay?', (payOn() ? 'After we confirm your order, pay online by card from My orders, or at pickup' : 'At pickup') + ', with cash, Zelle or card. Every screen shows two prices: the card price, and a lower price for cash or Zelle. The card price is the same for credit and debit cards. For Zelle, we hand over the order once the payment shows in our bank.'],
       ['Can I buy tax-exempt?', 'Yes, with a Texas sales tax permit. Upload a signed Texas Resale Certificate (Form 01-339) in your account, with the seller as <b>' + esc(c.seller) + ', ' + esc(c.pickup) + '</b>. Once we check it, your orders are tax-exempt.'],
       ['Can I return or exchange a screen?', 'No. Sales are final, including if you order the wrong model. The only exceptions are the warranty, and if we hand you the wrong screen. Tell us within 3 days and bring it back unused with the film on.'],
-      ['Does store credit expire?', 'No, it never expires. It stays on your shop’s account and comes off your next order at pickup.'],
+      ['Does store credit expire?', 'No, it never expires. It stays on your shop’s account and comes off your next order when we confirm it.'],
       ['What’s the warranty?', esc(c.warranty)],
       ['What if a screen is bad?', 'Report it from My orders within ' + num(c.warrantyDays) + ' days, then bring it in. We test it. If it’s covered, you get store credit for what you paid for that screen, to use on your next order. We don’t swap screens or give cash or card refunds.']
     ];
@@ -295,6 +391,25 @@
 
   /* ---------- orders ---------- */
   var ST = {new:'Sent', confirmed:'Confirmed', ready:'Ready for pickup', done:'Picked up', cancelled:'Cancelled'};
+  function stOf(o){ if (!isShip(o)) return ST[o.status] || o.status; if (o.status === 'done') return 'Shipped'; if (o.status === 'confirmed' || o.status === 'ready') return o.paid ? 'Paid · packing' : o.payClaim ? 'Paid' : 'Confirmed · pay now'; return ST[o.status] || o.status; }
+  function payNote(o){
+    if (['confirmed', 'ready'].indexOf(o.status) < 0) return '';
+    var c = cfg(), d = dueOf(o), p = o.paid;
+    if (p) return '<p class="readynote">Paid ' + money(p.amount) + (p.card && p.card.last4 ? ' · ' + esc(p.card.brand || 'Card') + ' ····' + esc(p.card.last4) : p.meth ? ' · ' + esc(p.meth) : '') + '. ' + (isShip(o) ? 'We’re packing it. You’ll see tracking here.' : 'Nothing to pay at pickup.') + '</p>';
+    if (o.payClaim) return '<p class="readynote">Payment received. We’re confirming it with the bank.</p>';
+    if (!payOn() && !isShip(o)) return '';
+    if (o.final && o.final.due != null && !(d.due > 0)) return '<p class="readynote">Your store credit covers this order. Nothing to pay.</p>';
+    var card = payOn() && d.card > 0;
+    return '<div class="paybox">' + (o.payIssue ? '<p class="err" style="margin:0 0 8px">' + esc(o.payIssue) + '</p>' : '') + '<div class="ordl" style="color:var(--ink)"><span>Due' + (d.credit ? ' after ' + money(d.credit) + ' store credit' : '') + '</span><span><b>' + money(d.due) + '</b> cash price</span></div>' +
+      (card ? '<button class="btn full" data-a="pay" data-id="' + esc(o.id) + '" style="margin-top:8px">Pay ' + money(d.card) + ' by card</button>' : '') +
+      (c.zelle ? '<p class="hint" style="margin-top:8px">' + (card ? 'Or ' : '') + 'Zelle ' + money(d.due) + ' to <b>' + esc(c.zelle) + '</b> with <b>' + esc(o.code) + '</b> in the memo. We mark it paid once we see it.</p>' : (card ? '' : '<p class="hint">Call ' + esc(c.phone) + ' to pay.</p>')) + '</div>';
+  }
+  function shipNote(o){
+    if (!isShip(o)) return '';
+    var t = o.ship.to || {}, sp = o.shipped;
+    if (sp) { var tu = safeUrl(sp.track); return '<p class="readynote">Shipped ' + esc(sp.carrier || '') + ' ' + esc(sp.name || '') + (sp.tracking ? ' · ' + (tu ? '<a href="' + esc(tu) + '" target="_blank" rel="noopener">Track ' + esc(sp.tracking) + '</a>' : esc(sp.tracking)) : '') + '</p>'; }
+    return '<p class="hint" style="margin-top:6px">Ship to ' + esc(t.company || t.name) + ', ' + esc(t.city) + ', ' + esc(t.state) + ' · ' + esc(o.ship.carrier) + ' ' + esc(o.ship.svcName) + '</p>';
+  }
   function ordersView(){
     var h = '<div class="w page"><div class="crumb"><button data-a="home">Home</button><span>›</span><span>My orders</span></div><h1>My orders</h1>';
     if (!S.orders.length) return h + '<div class="empty"><h3>No orders yet</h3><p>Add screens to your cart and send your first order.</p><button class="btn" style="margin-top:14px" data-a="nav" data-v="all">Shop screens</button></div></div>';
@@ -303,14 +418,16 @@
       var d = new Date(o.createdAt), tt = o.final || o, open = ['new','confirmed','ready'].indexOf(o.status) > -1;
       var inWarr = o.status === 'done' && o.doneAt && Date.now() - o.doneAt < num(c.warrantyDays) * 864e5;
       var cl = S.claims.filter(function(x){ return x.orderId === o.id; });
-      return '<article class="ord"><div class="hd"><div><b style="font-size:16px">Order ' + esc(o.code) + '</b><div class="hint" style="margin-top:2px">' + d.toLocaleDateString('en-US', {month:'short', day:'numeric'}) + ' · ' + d.toLocaleTimeString('en-US', {hour:'numeric', minute:'2-digit'}) + ' · Pickup</div></div><span class="st ' + esc(o.status) + '">' + esc(ST[o.status] || o.status) + '</span></div>' +
-        (o.status === 'ready' ? '<p class="readynote">Ready at ' + esc(c.pickup) + '. ' + esc(c.hours) + '.</p>' : '') +
+      return '<article class="ord"><div class="hd"><div><b style="font-size:16px">Order ' + esc(o.code) + '</b><div class="hint" style="margin-top:2px">' + d.toLocaleDateString('en-US', {month:'short', day:'numeric'}) + ' · ' + d.toLocaleTimeString('en-US', {hour:'numeric', minute:'2-digit'}) + ' · ' + (isShip(o) ? 'Shipping' : 'Pickup') + '</div></div><span class="st ' + esc(o.status) + (isShip(o) && (o.paid || o.payClaim) && open ? ' ready' : '') + '">' + esc(stOf(o)) + '</span></div>' +
+        (o.status === 'ready' && !isShip(o) ? '<p class="readynote">Ready at ' + esc(c.pickup) + '. ' + esc(c.hours) + '.</p>' : '') + shipNote(o) +
         '<ul>' + (tt.items || []).map(function(l){ return '<li><span>' + l.qty + ' × ' + esc(l.model) + ' · ' + esc(l.label) + '</span><span>' + money(l.qty * l.price) + '</span></li>'; }).join('') + '</ul>' +
         (tt.disc ? '<div class="ordl"><span>Bulk discount (' + tt.pct + '%)</span><span>' + money(-tt.disc) + '</span></div>' : '') +
-        '<div class="ordl"><span>' + (tt.rate ? 'Sales tax ' + tt.rate + '%' : 'Sales tax (resale certificate)') + '</span><span>' + money(tt.tax) + '</span></div>' +
+        (num(tt.shipFee) ? '<div class="ordl"><span>Shipping</span><span>' + money(tt.shipFee) + '</span></div>' : '') +
+        '<div class="ordl"><span>' + (tt.rate ? 'Sales tax ' + tt.rate + '%' : tt.taxExempt ? 'Sales tax (resale certificate)' : 'Sales tax') + '</span><span>' + money(tt.tax) + '</span></div>' +
         (o.status === 'done' && o.pay && o.pay.credit ? '<div class="ordl"><span>Store credit used</span><span>' + money(-o.pay.credit) + '</span></div>' : '') +
         (o.status === 'done' && o.pay && o.pay.extra ? '<div class="ordl"><span>Rest at cash / Zelle price</span><span>' + money(r2(tt.total - num(o.pay.credit))) + '</span></div>' : '') +
         '<div class="t"><span>' + (o.status === 'done' ? 'Paid' + (o.pay && o.pay.method ? ' · ' + esc(o.pay.method) + (o.pay.extra ? ' (card price)' : '') : '') : 'Total, cash or Zelle') + '</span><span>' + money(o.status === 'done' && o.pay ? o.pay.amount : tt.total) + '</span></div>' +
+        payNote(o) +
         (o.priceNote ? '<p class="hint">' + esc(o.priceNote) + '</p>' : '') +
         (o.shopNote ? '<p class="hint">Note from 210 iParts: ' + esc(o.shopNote) + '</p>' : '') +
         cl.map(function(x){ return '<p class="hint">Warranty claim for ' + esc(x.model) + ': <b>' + esc({open:'We’re checking it', credit:'Store credit added', ok:'Store credit added', no:'Not covered'}[x.status] || x.status) + (x.credit ? ' · ' + money(x.credit) : '') + '</b>' + (x.reply ? '. ' + esc(x.reply) : '') + '</p>'; }).join('') +
@@ -327,11 +444,12 @@
     return '<!DOCTYPE html><html><head><meta charset="utf-8"><title>210 iParts ' + esc(o.code) + '</title><style>body{font-family:-apple-system,Helvetica,Arial,sans-serif;color:#111;max-width:720px;margin:30px auto;padding:0 18px}h1{font-size:26px;margin:0;letter-spacing:-.02em}.top{display:flex;justify-content:space-between;gap:20px;border-bottom:2px solid #111;padding-bottom:14px}.sub{color:#666;font-size:13px;line-height:1.5}table{width:100%;border-collapse:collapse;margin-top:18px;font-size:14px}th{text-align:left;font-size:11px;text-transform:uppercase;letter-spacing:.05em;color:#666;border-bottom:1px solid #ccc;padding:6px}td{padding:8px 6px;border-bottom:1px solid #eee}.n{text-align:right;white-space:nowrap}tr.b td{font-weight:700;font-size:16px;border-bottom:0}.fine{font-size:11.5px;color:#666;line-height:1.5;margin-top:22px}.sig{margin-top:28px;display:flex;gap:30px}.sig div{flex:1;border-top:1px solid #888;padding-top:6px;font-size:11.5px;color:#666}</style></head><body>' +
       '<div class="top"><div><h1>210 iParts</h1><div class="sub">' + esc(c.seller) + '<br>' + esc(c.pickup) + '<br>' + esc(c.phone) + '</div></div><div class="sub" style="text-align:right"><b style="color:#111;font-size:16px">' + (o.status === 'done' ? 'Receipt' : 'Order') + ' ' + esc(o.code) + '</b><br>' + dateStr(d) + '<br>' + esc(ST[o.status] || o.status) + '</div></div>' +
       '<div class="sub" style="margin-top:14px"><b style="color:#111">Sold to:</b> ' + esc(me.shop || o.shop) + ' · ' + esc(me.name || o.name) + ' · ' + esc(fmtPhone(me.phone || o.phone)) + (me.taxId ? ' · TX permit ' + esc(me.taxId) : '') + '</div>' +
+      (isShip(o) ? '<div class="sub" style="margin-top:6px"><b style="color:#111">Ship to:</b> ' + esc([o.ship.to.name, o.ship.to.company, o.ship.to.street1, o.ship.to.street2, o.ship.to.city + ', ' + o.ship.to.state + ' ' + o.ship.to.zip].filter(Boolean).join(', ')) + (o.shipped && o.shipped.tracking ? ' · ' + esc(o.shipped.carrier) + ' ' + esc(o.shipped.tracking) : '') + '</div>' : '') +
       '<table><thead><tr><th>Product</th><th class="n">Qty</th><th class="n">Each</th><th class="n">Amount</th></tr></thead><tbody>' + rows +
-      tl('Subtotal', money(tt.sub)) + (tt.disc ? tl('Bulk discount (' + tt.pct + '%)', money(-tt.disc)) : '') + tl(tt.rate ? 'Sales tax ' + tt.rate + '%' : 'Sales tax: exempt, resale certificate on file', money(tt.tax)) +
+      tl('Subtotal', money(tt.sub)) + (tt.disc ? tl('Bulk discount (' + tt.pct + '%)', money(-tt.disc)) : '') + (num(tt.shipFee) ? tl('Shipping' + (isShip(o) ? ' · ' + esc(o.ship.carrier) + ' ' + esc(o.ship.svcName) : ''), money(tt.shipFee)) : '') + tl(tt.rate ? 'Sales tax ' + tt.rate + '%' : tt.taxExempt ? 'Sales tax: exempt, resale certificate on file' : 'Sales tax: none, shipped out of Texas', money(tt.tax)) +
       (o.status === 'done' && o.pay && o.pay.credit ? tl('Store credit used', money(-o.pay.credit)) : '') + (o.status === 'done' && o.pay && o.pay.extra ? tl('Rest at cash / Zelle price', money(r2(tt.total - num(o.pay.credit)))) : '') + tl(o.status === 'done' && o.pay ? 'Paid · ' + esc(o.pay.method || '') + (o.pay.extra ? ' (card price)' : '') : 'Total, cash or Zelle (card price is higher)', money(o.status === 'done' && o.pay ? o.pay.amount : tt.total), true) + '</tbody></table>' +
       '<p class="fine"><b>Warranty:</b> ' + esc(c.warranty) + ' Report a bad screen within ' + num(c.warrantyDays) + ' days from My orders. Aftermarket parts, not made by Apple. <b>Except for this warranty, screens are sold as is, without any implied warranty of merchantability or fitness for a particular purpose.</b> Full terms: 210iparts.com/terms.html</p>' +
-      (o.status === 'done' ? '<p class="fine">Screens were tested and received in good condition at pickup.</p>' : '<div class="sig"><div>Received in good condition (signature)</div><div>Date</div></div>') + '</body></html>';
+      (isShip(o) ? '<p class="fine">Shipped orders: test every screen before you peel the film or install it. Report a bad screen from My orders.</p>' : o.status === 'done' ? '<p class="fine">Screens were tested and received in good condition at pickup.</p>' : '<div class="sig"><div>Received in good condition (signature)</div><div>Date</div></div>') + '</body></html>';
   }
   function printDoc(html){
     var f = document.getElementById('pframe'); if (f) f.remove();
@@ -408,32 +526,57 @@
   /* ---------- cart ---------- */
   var drawer = null;
   function closeDrawer(){ if (drawer) { drawer.remove(); drawer = null; } }
-  function openCart(){
+  function openCart(keep){
+    var st = keep && drawer && $('.db', drawer) ? $('.db', drawer).scrollTop : 0, fid = keep && document.activeElement && drawer && drawer.contains(document.activeElement) ? (document.activeElement.id || (document.activeElement.name ? '[name=' + document.activeElement.name + ']:checked' : '')) : '';
     closeDrawer(); closeDetail();
-    var lines = cartLines(), T = totals(lines.map(lineOf), exempt()), c = cfg(), nx = nextTier(T.oledQty);
-    var el = document.createElement('div'); drawer = el;
+    var sh = cartShip(), ship = !!sh, lines = cartLines(), T = totals(lines.map(lineOf), exempt(), sh), c = cfg(), nx = nextTier(T.oledQty), rt = pickedRate();
+    var el = document.createElement('div'); drawer = el; if (keep) el.className = 'noanim';
+    var pay = payOn() ? 'After we confirm stock, pay online by card' + (c.zelle ? ', or Zelle (' + esc(c.zelle) + ')' : '') + '.' : 'After we confirm stock, pay by Zelle' + (c.zelle ? ' (' + esc(c.zelle) + ')' : '') + '. We ship once it’s in.';
+    var dlv = shipOn() ? '<div class="dlv" role="radiogroup" aria-label="Pickup or shipping"><label class="dopt"><input type="radio" name="dlv" data-a2="dlv" value="pickup"' + (ship ? '' : ' checked') + '><span><b>Pickup</b><small>San Antonio · free</small></span></label><label class="dopt"><input type="radio" name="dlv" data-a2="dlv" value="ship"' + (ship ? ' checked' : '') + '><span><b>Ship to me</b><small>You pick the speed</small></span></label></div>' + (ship ? shipHtml() : '') : '';
+    var how = ship ? '<p class="hint">' + pay + ' Test every screen before you install it. <a href="terms.html" target="_blank" rel="noopener">Terms and warranty</a>.</p>'
+      : '<p class="hint">Pickup at ' + esc(c.pickup) + '. We confirm stock and let you know when it’s ready. Pay at pickup with cash, Zelle' + (c.zelle ? ' (' + esc(c.zelle) + ')' : '') + ' or card' + (payOn() ? ', or pay online before you come' : '') + '. Test your screens at the counter. <a href="terms.html" target="_blank" rel="noopener">Terms and warranty</a>.</p>';
     el.innerHTML = '<div class="scrim" data-close></div><aside class="drawer" role="dialog" aria-modal="true" aria-labelledby="cart-h"><div class="dh"><h2 id="cart-h">Cart (' + cartCount() + ')</h2><button class="x" data-close aria-label="Close">×</button></div>' +
       (lines.length ? '<div class="db">' + lines.map(function(l){ var k = kind(l.item); return '<div class="line"><div class="mini">' + pic(l.item) + '</div><div class="nm">' + esc(title(l.item)) + '<span>' + QUAL(k) + ' · ' + money(l.item.price) + ' each</span></div><div class="qty"><button data-a="q" data-id="' + esc(l.item.id) + '" data-v="-1" aria-label="One less">−</button><b>' + l.qty + '</b><button data-a="q" data-id="' + esc(l.item.id) + '" data-v="1" aria-label="One more"' + (l.qty >= l.item.avail ? ' disabled' : '') + '>+</button></div><div class="lt">' + money(l.qty * l.item.price) + '</div></div>'; }).join('') +
         (tiers().length ? '<div class="notice">' + (T.pct ? '<b>' + T.pct + '% off</b> your ' + T.oledQty + ' Soft OLED screens.' + (nx ? ' Add ' + (nx.n - T.oledQty) + ' more for ' + nx.pct + '% off.' : '') : (nx ? 'Add ' + (nx.n - T.oledQty) + ' more Soft OLED screens to get ' + nx.pct + '% off them.' : '')) + '</div>' : '') +
-        (credit() > 0 ? '<div class="notice">You have <b>' + money(credit()) + ' store credit</b>. We take it off at pickup.</div>' : '') + '<div class="field"><label for="rv-note">Note or PO number (optional)</label><textarea id="rv-note" maxlength="400"></textarea></div>' +
-        '<p class="hint">Pickup only at ' + esc(c.pickup) + '. We confirm stock and let you know when it’s ready. Pay at pickup with cash, Zelle' + (c.zelle ? ' (' + esc(c.zelle) + ')' : '') + ' or card. Test your screens at the counter. <a href="terms.html" target="_blank">Terms and warranty</a>.</p></div>' +
-        '<div class="df"><div class="tot"><div><span>Subtotal</span><span>' + money(T.sub) + '</span></div>' + (T.disc ? '<div class="ok"><span>Bulk discount (' + T.pct + '%)</span><span>' + money(-T.disc) + '</span></div>' : '') + '<div><span>' + (T.rate ? 'Sales tax ' + T.rate + '%' : 'Sales tax (resale certificate on file)') + '</span><span>' + money(T.tax) + '</span></div><div class="big"><span>Total, cash or Zelle</span><span>' + money(T.total) + '</span></div><div><span>Total with a card (credit or debit)</span><span>' + money(r2(T.total + cardExtra(T))) + '</span></div></div><p class="rvnote">Sales are final. No swaps or returns, except under the 30-day warranty. Test each screen before you peel the film or install it.</p><button class="btn full" id="rv-send" style="margin-top:12px">Place order · ' + money(T.total) + '</button><div class="err" id="rv-err" role="alert"></div></div>'
+        (credit() > 0 ? '<div class="notice">You have <b>' + money(credit()) + ' store credit</b>. We take it off when we confirm your order.</div>' : '') + dlv + '<div class="field"><label for="rv-note">Note or PO number (optional)</label><textarea id="rv-note" maxlength="400">' + esc(S.note || '') + '</textarea></div>' +
+        how + '</div>' +
+        '<div class="df">' + cartFoot(T, ship, rt) + '</div>'
       : '<div class="db"><div class="empty"><h3>Your cart is empty</h3><p>Add screens to get started.</p></div></div>') + '</aside>';
     document.body.appendChild(el);
-    el.addEventListener('click', function(e){ if (e.target.closest('[data-close]')) closeDrawer(); });
-    var sb = $('#rv-send', el); if (sb) sb.addEventListener('click', function(){ sendOrder(el); });
+    el.addEventListener('click', function(e){ if (e.target.closest('[data-close]')) closeDrawer(); else if (e.target.closest('#rv-send')) sendOrder(el); });
+    if (keep) { var db = $('.db', el); if (db) db.scrollTop = st; if (fid) { try { var fe = el.querySelector(fid.charAt(0) === '[' ? fid : '#' + fid); if (fe) fe.focus({preventScroll:true}); } catch(x) {} } }
+  }
+  function cartTot(T, ship, rt){
+    return '<div><span>Subtotal</span><span>' + money(T.sub) + '</span></div>' + (T.disc ? '<div class="ok"><span>Bulk discount (' + T.pct + '%)</span><span>' + money(-T.disc) + '</span></div>' : '') + (ship ? '<div><span>Shipping' + (rt ? ' · ' + esc(rt.carrier) : '') + '</span><span>' + (rt ? money(T.shipFee) : 'Pick an option') + '</span></div>' : '') + '<div><span>' + (T.rate ? 'Sales tax ' + T.rate + '%' : exempt() ? 'Sales tax (resale certificate on file)' : 'Sales tax (out of state)') + '</span><span>' + money(T.tax) + '</span></div><div class="big"><span>Total, cash or Zelle</span><span>' + money(T.total) + '</span></div><div><span>Total with a card (credit or debit)</span><span>' + money(r2(T.total + cardExtra(T))) + '</span></div>';
+  }
+  function cartFoot(T, ship, rt){
+    return '<div class="tot" id="cart-tot">' + cartTot(T, ship, rt) + '</div><p class="rvnote">Sales are final. No swaps or returns, except under the 30-day warranty. Test each screen before you peel the film or install it.</p><button class="btn full" id="rv-send" style="margin-top:12px">Place order · ' + money(T.total) + '</button><div class="err" id="rv-err" role="alert"></div>';
+  }
+  /* update shipping options and totals in place, so typing an address never loses focus */
+  function refreshCart(){
+    if (!drawer) return;
+    var sh = cartShip(), T = totals(cartLines().map(lineOf), exempt(), sh), tot = $('#cart-tot', drawer), send = $('#rv-send', drawer), sr = $('#shiprates', drawer), bt = $('[data-a="rates"]', drawer);
+    if (sr) sr.innerHTML = ratesHtml();
+    if (bt && !S.ratesBusy) bt.textContent = S.rates && S.ratesKey === ratesKey() ? 'Update shipping options' : 'See shipping options';
+    if (tot) tot.innerHTML = cartTot(T, !!sh, pickedRate());
+    if (send && !send.disabled) send.textContent = 'Place order · ' + money(T.total);
   }
   function sendOrder(el){
     var btn = $('#rv-send', el), err = $('#rv-err', el), lines = cartLines(); if (!lines.length) return;
     if (cfg().closed) { err.textContent = 'Ordering is paused right now. Call ' + cfg().phone + '.'; return; }
+    var sh = cartShip(), rt = pickedRate();
+    if (sh && !rt) { err.textContent = S.rates && S.ratesKey !== ratesKey() ? 'You changed the address or cart. Get shipping options again.' : 'Pick a shipping option first.'; var rb = $('[data-a="rates"]', el); if (rb) rb.scrollIntoView({block:'center'}); return; }
     btn.disabled = true; btn.textContent = 'Sending…'; err.textContent = '';
-    var me = S.me || {}, now = Date.now(), items = lines.map(lineOf), T = totals(items, exempt()), code = 'W' + now.toString(36).slice(-5).toUpperCase();
+    var me = S.me || {}, now = Date.now(), items = lines.map(lineOf), T = totals(items, exempt(), sh), code = 'W' + now.toString(36).slice(-5).toUpperCase();
     var o = {uid:S.user.uid, shop:String(me.shop || '').slice(0, 80), name:String(me.name || '').slice(0, 60), phone:String(me.phone || '').slice(0, 20), email:String(S.user.email || '').slice(0, 100),
       items:items, sub:T.sub, oledQty:T.oledQty, pct:T.pct, disc:T.disc, net:T.net, rate:T.rate, tax:T.tax, total:T.total, taxExempt:exempt(),
       note:$('#rv-note', el).value.trim().slice(0, 400), status:'new', createdAt:now, code:code};
+    if (sh) { var t = shipTo(), to = {}; SHIPF.forEach(function(f){ to[f[0]] = String(t[f[0]] || '').trim().slice(0, f[2]); }); to.state = to.state.toUpperCase();
+      o.ship = {m:'ship', to:to, svc:String(rt.svc).slice(0, 60), svcName:String(rt.name).slice(0, 60), carrier:String(rt.carrier).slice(0, 30), days:num(rt.days), fee:r2(rt.price)}; o.shipFee = T.shipFee; }
+    else if (shipOn()) { o.ship = {m:'pickup'}; o.shipFee = 0; }
     firebase.firestore().collection('wsorders').add(o).then(function(){
       push('New 210 iParts order ' + code, (me.shop || '') + ' · ' + items.reduce(function(a, l){ return a + l.qty; }, 0) + ' screens · ' + money(T.total) + '\n' + items.map(function(l){ return l.qty + '× ' + l.model + ' ' + l.label; }).join('\n'));
-      S.cart = {}; saveCart(); closeDrawer(); go({view:'orders'}); toast('Order sent. We’ll let you know when it’s ready.');
+      S.cart = {}; S.note = ''; S.rates = null; S.rateSvc = ''; saveCart(); closeDrawer(); go({view:'orders'}); toast(sh ? 'Order sent. We’ll confirm stock, then you can pay.' : 'Order sent. We’ll let you know when it’s ready.');
     }).catch(function(e){ btn.disabled = false; btn.textContent = 'Place order'; err.textContent = /permission/.test(e && e.code) ? 'Your account can’t order right now. Call ' + cfg().phone + '.' : 'Couldn’t send. Check your connection and try again.'; });
   }
   function setQty(id, n){
@@ -446,7 +589,7 @@
     var before = S.cart[id] || 0; setQty(id, before + d);
     var keepY = window.scrollY; render(); window.scrollTo(0, keepY);
     if (detail) openDetail(detail.dataset.id);
-    if (drawer) openCart(); else if (d > 0 && before === 0 && S.cart[id]) toast('Added to cart');
+    if (drawer) openCart(true); else if (d > 0 && before === 0 && S.cart[id]) toast('Added to cart');
   }
 
   /* ---------- warranty claim ---------- */
@@ -577,6 +720,8 @@
     else if (a === 'layout') go({layout:v, top:false, nav:S.navOn});
     else if (a === 'view') { if (v === 'orders' && !approved()) { if (S.st === 'in') toast('Orders open once your shop is approved'); else authBox('signin'); return; } if (v === 'account' && S.st !== 'in') { authBox('signin'); return; } closeDrawer(); go({view:v}); }
     else if (a === 'cart') openCart();
+    else if (a === 'rates') getRates();
+    else if (a === 'pay') { var po = S.orders.filter(function(x){ return x.id === b.getAttribute('data-id'); })[0]; if (po) payBox(po); }
     else if (a === 'q') bump(b.getAttribute('data-id'), Number(v));
     else if (a === 'detail') openDetail(b.getAttribute('data-id'));
     else if (a === 'invoice') { var io = S.orders.filter(function(x){ return x.id === b.getAttribute('data-id'); })[0]; if (io) printDoc(invoiceDoc(io)); }
@@ -594,6 +739,9 @@
   });
   document.addEventListener('change', function(e){
     var t = e.target;
+    if (t.getAttribute('data-a2') === 'dlv') { S.dlv = t.value === 'ship' ? 'ship' : 'pickup'; openCart(true); return; }
+    if (t.getAttribute('data-a2') === 'rate') { S.rateSvc = t.value; refreshCart(); return; }
+    if (t.hasAttribute('data-sh')) { if (t.getAttribute('data-sh') === 'state') { t.value = t.value.trim().toUpperCase(); shipTo().state = t.value; refreshCart(); } return; }
     if (t.getAttribute('data-a') === 'sort') { S.sort = t.value; go({top:false, nav:S.navOn}); }
     else if (t.getAttribute('data-a') === 'stockonly') { S.stockOnly = t.checked; go({top:false, nav:S.navOn}); }
     else if (t.getAttribute('data-a') === 'certfile') {
@@ -601,6 +749,11 @@
       compressImage(t.files[0], function(m, d){ if (m) { er.className = 'err'; er.textContent = m; return; } saveCert(d).then(function(){ render(); toast('Certificate sent. We’ll check it.'); }).catch(function(){ er.className = 'err'; er.textContent = 'Couldn’t upload. Try again.'; }); });
     }
     else if (t.hasAttribute('data-q')) { var qid = t.getAttribute('data-q'); setQty(qid, Number(t.value)); t.value = S.cart[qid] || ''; header(); var qs = $('#qsum'); if (qs) qs.textContent = cartCount() + ' items in cart · ' + money(totals(cartLines().map(lineOf), exempt()).net); }
+  });
+  document.addEventListener('input', function(e){
+    var t = e.target; if (!drawer || !drawer.contains(t)) return;
+    if (t.hasAttribute('data-sh')) { var k = t.getAttribute('data-sh'); shipTo()[k] = k === 'state' ? t.value.trim().toUpperCase() : t.value; if (S.rates || k === 'state') refreshCart(); }
+    else if (t.id === 'rv-note') S.note = t.value;
   });
   var qT;
   $('#q').addEventListener('input', function(e){ S.q = e.target.value; clearTimeout(qT); qT = setTimeout(function(){ go({grade:'all', series:'all', model:'', top:false}); }, 160); });
