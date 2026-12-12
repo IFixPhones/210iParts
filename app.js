@@ -81,7 +81,8 @@
   function count(fn){ return list().filter(fn).length; }
 
   /* product image: real photo if one was added in Tickets, else a clean render of a screen assembly */
-  function photo(i){ var p = S.photos || {}; return (p.i && p.i[i.id]) || (p.g && p.g[kind(i)]) || ''; }
+  function safeImg(u){ u = String(u || ''); return /^data:image\/(png|jpe?g|webp|gif);base64,[A-Za-z0-9+\/=]+$/.test(u) ? u : ''; }
+  function photo(i){ var p = S.photos || {}; return safeImg((p.i && p.i[i.id]) || (p.g && p.g[kind(i)])); }
   function island(m){ return /iPhone (1[5-9]|2\d)|iPhone Air|14 Pro/.test(m) && !/1[67]e/.test(m); }
   function partArt(m){
     var big = /Pro Max|Plus/.test(m), mini = /mini/.test(m), w = big ? 100 : mini ? 80 : 92, h = big ? 182 : mini ? 160 : 174, x = 100 - w / 2, y = (196 - h) / 2, rx = mini ? 13 : 16, cx = x + w / 2;
@@ -322,7 +323,7 @@
       (exempt() ? '<p class="hint">Your resale certificate is on file. Sales tax isn’t added to your orders.</p>' :
         '<p class="hint">With a Texas sales tax permit, you can buy screens for resale tax-exempt. Fill out and sign a <a href="https://comptroller.texas.gov/forms/01-339.pdf" target="_blank" rel="noopener">Texas Resale Certificate (Form 01-339)</a>:</p><ul class="steplist"><li><b>Seller:</b> ' + esc(c.seller) + ', ' + esc(c.pickup) + '</li><li><b>Items:</b> “Cell phone replacement screens for resale in repairs”</li><li>Your 11-digit permit number, signature and date</li></ul>' +
         '<label class="filebtn"><input type="file" accept="image/*,application/pdf" id="certfile" data-a="certfile">' + (cert ? 'Replace your certificate photo' : 'Upload a photo of your certificate') + '</label><div class="err" id="cert-err" role="alert"></div>' +
-        (cert && cert.img ? '<img class="certprev" src="' + esc(cert.img) + '" alt="Your resale certificate">' : '') + '<p class="hint">A clear phone photo works. We keep it on file as Texas requires, and only we can see it.</p>') + '</div></div>' +
+        (cert && safeImg(cert.img) ? '<img class="certprev" src="' + esc(safeImg(cert.img)) + '" alt="Your resale certificate">' : '') + '<p class="hint">A clear phone photo works. We keep it on file as Texas requires, and only we can see it.</p>') + '</div></div>' +
       (credit() > 0 ? '<div class="acct" style="grid-template-columns:1fr"><div class="box"><h3>Store credit: ' + money(credit()) + '</h3><p class="hint" style="margin-top:6px">We take it off your next order at pickup. Store credit has no cash value.</p></div></div>' : '') + '<div class="acct" style="grid-template-columns:1fr"><div class="box"><h3>Pickup and payment</h3><p class="hint" style="margin-top:6px">' + esc(c.pickup) + ' · ' + esc(c.hours) + '</p><p class="hint">Pay with cash, Zelle or card at pickup. Every screen shows a card price and a lower cash and Zelle price.' + (approved() && c.zelle ? ' Zelle: <b>' + esc(c.zelle) + '</b>.' : '') + '</p></div></div></div>';
   }
   function compressImage(file, cb){
