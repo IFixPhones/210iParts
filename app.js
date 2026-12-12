@@ -3,7 +3,7 @@
   var FB_CONFIG = {apiKey:"AIzaSyADty-4Af9uDsTSY5MDUr0pfDlSF3HS9DI", authDomain:"ifixphones-ca10e.firebaseapp.com", projectId:"ifixphones-ca10e", storageBucket:"ifixphones-ca10e.firebasestorage.app", messagingSenderId:"230387153893", appId:"1:230387153893:web:ddbdac71ff0b1c56284d0c"};
   var RECAPTCHA_KEY = '6LdHexcuAAAAADCVpbaYhNkujz-cz2o-S3rcdp7C';
   var PO_TOKEN = 'a5kkcfdzh96mzd9vvq56cof48ncp38', PO_USER = 'uku53twtd8174esng6mszeyofke9kh';
-  var DEF = {name:'210 iParts', phone:'(210) 773-3548', pickup:'9055 Marbach Rd, Suite 105, San Antonio, TX 78245', hours:'Mon–Sat 10am–8pm · Sun 12–6pm', brand:'JK', warrantyDays:30,
+  var DEF = {name:'210 iParts', phone:'(210) 773-3548', pickup:'9055 Marbach Rd, Suite 105, San Antonio, TX 78245', hours:'Mon–Sat 10am–8pm · Sun 12–6pm', brand:'', warrantyDays:30,
     warranty:'30-day warranty on every screen for defects: no image, no touch, dead pixels or flicker that shows up in normal use. Not covered: cracks, pressure marks, lines or spots from damage, water damage, bent or torn flex cables, or a screen damaged during or after install. A covered screen gets store credit for what you paid. No swaps, no cash or card refunds. Test every screen before you install it.',
     tiers:[], cardPct:3, taxRate:8.25, seller:'UBRINGIFIX INC'};
   var S = {st:'loading', view:'home', grade:'all', series:'all', model:'', stockOnly:false, sort:'model', layout:'grid', q:'', cart:{}, items:[], pub:[], pubSet:{}, set:{}, photos:{g:{}, i:{}}, orders:[], claims:[], me:null, cert:null, user:null};
@@ -43,7 +43,7 @@
   function list(){ return approved() ? S.items : S.pub; }
   function kind(i){ return i.grade === 'oled' ? 'oled' : i.grade === 'hard' ? 'hard' : 'incell'; }
   function QUAL(k){ return k === 'oled' ? 'Soft OLED' : k === 'hard' ? 'Hard OLED' : 'Incell LCD'; }
-  function KIND(k){ return (cfg().brand ? cfg().brand + ' ' : '') + (k === 'oled' ? 'Soft OLED' : k === 'hard' ? 'Hard OLED' : 'Incell'); }
+  function KIND(k){ return (k === 'oled' ? 'Soft OLED' : k === 'hard' ? 'Hard OLED' : 'Incell'); }
   function title(i){ return QUAL(kind(i)) + ' Assembly for ' + i.model; }
   var KORDER = {oled:0, hard:1, incell:2};
   function seriesOf(m){ var x = /iPhone (\d+)/.exec(m); if (x) return x[1]; if (/Air/.test(m)) return '17'; if (/iPhone X/.test(m)) return 'X'; return 'Other'; }
@@ -209,7 +209,7 @@
   function faqs(){
     var c = cfg(), t = tiers(), out = [
       ['Who can buy?', 'Repair shops and phone businesses. Create an account with your shop details. We usually review new shops within one business day.'],
-      ['Are these original Apple parts?', 'No. All screens are aftermarket parts made by ' + esc(c.brand || 'third-party makers') + ', not by Apple. After install, iPhone may show a message that it can’t verify the display. That’s normal for non-Apple screens.'],
+      ['Are these original Apple parts?', 'No. All screens are aftermarket parts, not made by Apple. After install, iPhone may show a message that it can’t verify the display. That’s normal for non-Apple screens.'],
       ['Soft OLED, Hard OLED or Incell?', 'Soft OLED is the closest to the original screen: thin, bright and flexible. Hard OLED has real OLED color and deep blacks, but the panel is rigid and a little thicker, and it costs less. Incell is an LCD with touch built in. It’s the budget option, and it isn’t as bright or sharp as OLED.'],
       ['Do you ship?', 'Not right now. Orders are pickup only at ' + esc(c.pickup) + ', so you can test your screens at the counter.'],
       ['How do I pay?', 'At pickup, with cash, Zelle or card. Every screen shows two prices: the card price, and a lower price for cash or Zelle. The card price is the same for credit and debit cards. For Zelle, we hand over the order once the payment shows in our bank.'],
@@ -389,7 +389,7 @@
     var i = itemById(id); if (!i) return;
     closeDetail();
     var k = kind(i), c = cfg(), locked = !approved(), s = stockOf(i, locked), fits = SHARED[i.model + '|' + k] || [i.model];
-    var rows = [['Quality', KIND(k)], ['Type', k === 'oled' ? 'Aftermarket soft (flexible) OLED assembly' : k === 'hard' ? 'Aftermarket hard (rigid) OLED assembly' : 'Aftermarket Incell LCD assembly, touch built in'], ['Made by', (c.brand || 'Third-party maker') + ' · not made by Apple'], ['Fits', fits.join(', ')], ['SKU', sku(i)], ['Warranty', num(c.warrantyDays) + ' days, defects only'], ['Pickup', 'San Antonio. Test it at the counter before you pay.']];
+    var rows = [['Quality', KIND(k)], ['Type', k === 'oled' ? 'Aftermarket soft (flexible) OLED assembly' : k === 'hard' ? 'Aftermarket hard (rigid) OLED assembly' : 'Aftermarket Incell LCD assembly, touch built in'], ['Made by', 'Aftermarket, not made by Apple'], ['Fits', fits.join(', ')], ['SKU', sku(i)], ['Warranty', num(c.warrantyDays) + ' days, defects only'], ['Pickup', 'San Antonio. Test it at the counter before you pay.']];
     var bul = k === 'oled' ? ['Flexible OLED panel with deep blacks and rich color', 'Thin and bright', 'Screen and touch come assembled'] : k === 'hard' ? ['OLED color and deep blacks', 'Rigid panel, a little thicker than Soft OLED', 'Costs less than Soft OLED', 'Screen and touch come assembled'] : ['LCD with the touch layer built in', 'Good brightness at a budget price', 'Screen and touch come assembled'];
     var el = document.createElement('div'); el.className = 'scrim center'; detail = el; el.dataset.id = id;
     el.innerHTML = '<div class="pd" role="dialog" aria-modal="true" aria-labelledby="pd-h"><button class="x" data-close aria-label="Close">×</button><div class="pdg">' +
