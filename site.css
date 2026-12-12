@@ -296,3 +296,4 @@ footer{background:#0f1012;color:#a9adb5;font-size:13px;margin-top:40px}
 @media print{.tb,.hdr,.nav,footer,.toast{display:none}}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 #app{min-height:100vh;min-height:100svh}
+.rvnote{font-size:13px;color:var(--sub);margin-top:12px;line-height:1.4}
