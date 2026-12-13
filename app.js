@@ -198,36 +198,22 @@
       pay(function(){ return card.tokenize({amount:d.card.toFixed(2), currencyCode:'USD', intent:'CHARGE', customerInitiated:true, sellerKeyedIn:false, billingContact:{givenName:nm[0] || '', familyName:nm.slice(1).join(' '), email:String(S.user.email || ''), countryCode:'US'}}); }, 'card');
     });
   }
-  function priceHtml(v){ return '<div class="price">' + money(v) + '<small>cash / Zelle</small></div><div class="cprice">Card price ' + money(cardUnit(v)) + '</div>'; }
-  function stockOf(i, locked){ var av = locked ? (i.inStock ? 5 : 0) : i.avail; return {av:av, html: av <= 0 ? '<span class="stock out">Out of stock</span>' : (!locked && av <= 3) ? '<span class="stock low">Low stock · ' + av + ' left</span>' : '<span class="stock">In stock</span>'}; }
+  function priceHtml(v){ return '<div class="price">' + money(v) + '<small>cash or Zelle</small></div><div class="cprice">Card price ' + money(cardUnit(v)) + '</div>'; }
+  function stockOf(i, locked){ var av = locked ? (i.inStock ? 5 : 0) : i.avail; return {av:av, html: av <= 0 ? '<span class="stock out">Out of stock</span>' : (!locked && av <= 3) ? '<span class="stock low">Only ' + av + ' left</span>' : '<span class="stock">In stock</span>'}; }
   function count(fn){ return list().filter(fn).length; }
 
-  /* product image: real photo if one was added in Tickets, else a clean render of a screen assembly */
+  /* product image: real photo if one was added in Tickets, else a part label (model, quality, SKU) */
   function safeImg(u){ u = String(u || ''); return /^data:image\/(png|jpe?g|webp|gif);base64,[A-Za-z0-9+\/=]+$/.test(u) ? u : ''; }
   function photo(i){ var p = S.photos || {}; return safeImg((p.i && p.i[i.id]) || (p.g && p.g[kind(i)])); }
   function photoBack(i){ var p = S.photos || {}; return safeImg(p.g && p.g[kind(i) + '_b']); }
-  function island(m){ return /iPhone (1[5-9]|2\d)|iPhone Air|14 Pro/.test(m) && !/1[67]e/.test(m); }
-  function partArt(m){
-    var big = /Pro Max|Plus/.test(m), mini = /mini/.test(m), w = big ? 100 : mini ? 80 : 92, h = big ? 182 : mini ? 160 : 174, x = 100 - w / 2, y = (196 - h) / 2, rx = mini ? 13 : 16, cx = x + w / 2;
-    var cut = island(m) ? '<rect x="' + (cx - 14) + '" y="' + (y + 8) + '" width="28" height="9" rx="4.5" fill="#000" stroke="#33363d" stroke-width=".7"/>'
-      : '<path d="M' + (cx - 23) + ' ' + (y + 2.5) + 'h46v4.5a6 6 0 0 1-6 6h-34a6 6 0 0 1-6-6z" fill="#000"/><circle cx="' + (cx + 10) + '" cy="' + (y + 7.5) + '" r="1.6" fill="#1b2a3d"/>';
-    return '<svg viewBox="0 0 200 200" role="img" aria-label="' + esc(m) + ' screen assembly"><defs><linearGradient id="pg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#2b2e35"/><stop offset=".42" stop-color="#101114"/><stop offset="1" stop-color="#050506"/></linearGradient></defs>' +
-      '<ellipse cx="' + cx + '" cy="' + (y + h + 3) + '" rx="' + (w * 0.55) + '" ry="3.5" fill="#000" opacity=".1"/>' +
-      '<rect x="' + x + '" y="' + y + '" width="' + w + '" height="' + h + '" rx="' + rx + '" fill="#1a1b1f"/>' +
-      '<rect x="' + (x + 1.6) + '" y="' + (y + 1.6) + '" width="' + (w - 3.2) + '" height="' + (h - 3.2) + '" rx="' + (rx - 1.5) + '" fill="url(#pg)"/>' +
-      '<path d="M' + (x + 2) + ' ' + (y + h * 0.42) + 'L' + (x + w * 0.72) + ' ' + (y + 2) + 'H' + (x + w - 2) + 'V' + (y + 16) + 'L' + (x + 2) + ' ' + (y + h * 0.62) + 'z" fill="#fff" opacity=".045"/>' + cut + '</svg>';
-  }
-  function pic(i){ var p = photo(i); return p ? '<img src="' + esc(p) + '" alt="' + esc(title(i)) + '" loading="lazy">' : partArt(i.model); }
+  function partLabel(i){ var k = kind(i); return '<span class="plabel ' + k + '" role="img" aria-label="' + esc(title(i)) + '"><span class="pl-q">' + QUAL(k) + '</span><span class="pl-dev">iPhone</span><b>' + esc(shortModel(i.model)) + '</b><span class="pl-sku">' + sku(i) + '</span></span>'; }
+  function pic(i){ var p = photo(i); return p ? '<img src="' + esc(p) + '" alt="' + esc(title(i)) + '" loading="lazy">' : partLabel(i); }
 
   /* ---------- header ---------- */
   var ICON = {
     user:'<svg width="22" height="22" viewBox="0 0 22 22" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><circle cx="11" cy="7.5" r="3.6"/><path d="M3.8 19c1-3.6 3.8-5.4 7.2-5.4s6.2 1.8 7.2 5.4"/></svg>',
     box:'<svg width="22" height="22" viewBox="0 0 22 22" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M3.5 7.5L11 3.5l7.5 4v8L11 19.5l-7.5-4z"/><path d="M3.5 7.5L11 11.5l7.5-4M11 11.5v8"/></svg>',
-    cart:'<svg width="24" height="22" viewBox="0 0 24 22" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" aria-hidden="true"><path d="M2 3h3l2.4 11.2a1.5 1.5 0 0 0 1.5 1.2h9.4a1.5 1.5 0 0 0 1.5-1.1L22 7H6.2"/><circle cx="9.5" cy="19" r="1.4"/><circle cx="18" cy="19" r="1.4"/></svg>',
-    pick:'<svg width="22" height="22" viewBox="0 0 22 22" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M3 9l8-5.5L19 9v9.5H3z"/><path d="M8.5 18.5v-5h5v5"/></svg>',
-    test:'<svg width="22" height="22" viewBox="0 0 22 22" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><rect x="6" y="2.5" width="10" height="17" rx="2.2"/><path d="M8.6 11l1.8 1.8 3.2-3.6"/></svg>',
-    shield:'<svg width="22" height="22" viewBox="0 0 22 22" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M11 2.5l7 2.8v5.4c0 4.3-3 7.4-7 8.8-4-1.4-7-4.5-7-8.8V5.3z"/></svg>',
-    tag:'<svg width="22" height="22" viewBox="0 0 22 22" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M2.8 11.6V3.2h8.4l8 8-8.4 8.4z"/><circle cx="7.2" cy="7.6" r="1.4"/></svg>'
+    cart:'<svg width="24" height="22" viewBox="0 0 24 22" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" aria-hidden="true"><path d="M2 3h3l2.4 11.2a1.5 1.5 0 0 0 1.5 1.2h9.4a1.5 1.5 0 0 0 1.5-1.1L22 7H6.2"/><circle cx="9.5" cy="19" r="1.4"/><circle cx="18" cy="19" r="1.4"/></svg>'
   };
   function header(){
     var c = cfg(), n = cartCount(), signed = S.st === 'in' || S.st === 'nodoc', first = String((S.me || {}).name || '').split(' ')[0];
@@ -240,8 +226,9 @@
     else h = '<button class="hl" data-a="view" data-v="account">' + ICON.user + '<span class="t"><small>Waiting for approval</small><b>Account</b></span></button>';
     $('#hact').innerHTML = h;
     var on = function(v){ return S.navOn === v ? ' aria-current="true"' : ''; };
-    $('#nav').innerHTML = '<div class="w"><button class="all" data-a="mega" aria-expanded="' + !!S.megaOn + '"' + on('all') + '><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M2 4h12M2 8h12M2 12h12"/></svg>iPhone Screens ▾</button>' +
-      '<button data-a="nav" data-v="oled"' + on('oled') + '>Soft OLED</button><button data-a="nav" data-v="hard"' + on('hard') + '>Hard OLED</button><button data-a="nav" data-v="incell"' + on('incell') + '>Incell LCD</button><button data-a="nav" data-v="quick"' + on('quick') + '>Quick Order</button><a href="terms.html#warranty">Warranty</a><button data-a="nav" data-v="help"' + on('help') + '>Help</button></div>' +
+    $('#nav').innerHTML = '<div class="w"><button class="all" data-a="mega" aria-expanded="' + !!S.megaOn + '"' + on('all') + '><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M2 4h12M2 8h12M2 12h12"/></svg>Shop by model ▾</button>' +
+      '<button class="mob" data-a="nav" data-v="all"' + on('all') + '>All screens</button><button data-a="nav" data-v="oled"' + on('oled') + '>Soft OLED</button><button data-a="nav" data-v="hard"' + on('hard') + '>Hard OLED</button><button data-a="nav" data-v="incell"' + on('incell') + '>Incell LCD</button><button data-a="nav" data-v="quick"' + on('quick') + '>Quick order</button>' +
+      '<button class="soonit" data-a="soon" data-v="Batteries">Batteries <em class="soontag">Coming soon</em></button><a class="push hlp" href="terms.html#warranty">Warranty</a><button class="hlp" data-a="nav" data-v="help"' + on('help') + '>Help</button></div>' +
       '<div class="mega' + (S.megaOn ? ' on' : '') + '" id="mega"><div class="w">' + (seriesList().map(function(g){ return '<div><h5>iPhone ' + esc(g.s) + '</h5>' + g.models.map(function(m){ return '<button data-a="model" data-v="' + esc(m) + '">' + esc(m) + '</button>'; }).join('') + '</div>'; }).join('') || '<p class="hint">Screens are being added.</p>') +
       '<div><h5>Quality</h5><button data-a="nav" data-v="oled">Soft OLED</button><button data-a="nav" data-v="hard">Hard OLED</button><button data-a="nav" data-v="incell">Incell LCD</button><button data-a="nav" data-v="all">All screens</button></div></div></div>';
     var fp = $('#fpick'); if (fp) fp.textContent = c.pickup;
@@ -254,7 +241,7 @@
     closeMenu();
     var el = document.createElement('div'); el.className = 'mdrawer'; menu = el;
     el.innerHTML = '<div class="sc" data-close></div><nav class="pn" aria-label="Menu"><div style="display:flex;justify-content:space-between;align-items:center"><span class="logo"><b>210</b><i>i</i><span>Parts</span></span><button class="x" data-close aria-label="Close">×</button></div>' +
-      '<h5>Shop</h5><button class="it" data-a="nav" data-v="all">All iPhone screens</button><button class="it" data-a="nav" data-v="oled">Soft OLED</button><button class="it" data-a="nav" data-v="hard">Hard OLED</button><button class="it" data-a="nav" data-v="incell">Incell LCD</button><button class="it" data-a="nav" data-v="quick">Quick order</button>' +
+      '<h5>Shop</h5><button class="it" data-a="nav" data-v="all">All iPhone screens</button><button class="it" data-a="nav" data-v="oled">Soft OLED</button><button class="it" data-a="nav" data-v="hard">Hard OLED</button><button class="it" data-a="nav" data-v="incell">Incell LCD</button><button class="it" data-a="nav" data-v="quick">Quick order</button><span class="it off">Batteries <span class="soontag">Coming soon</span></span>' +
       seriesList().map(function(g){ return '<h5>iPhone ' + esc(g.s) + '</h5>' + g.models.map(function(m){ return '<button class="it" data-a="model" data-v="' + esc(m) + '">' + esc(m) + '</button>'; }).join(''); }).join('') +
       '<h5>Help</h5><a class="it" href="terms.html#warranty">Warranty</a><a class="it" href="terms.html">Terms of sale</a><button class="it" data-a="nav" data-v="help">Questions</button><a class="it" href="' + telHref(cfg().phone) + '">Call ' + esc(cfg().phone) + '</a></nav>';
     document.body.appendChild(el);
@@ -288,7 +275,7 @@
     var closed = !live && !S.preview;
     document.body.classList.toggle('soon', closed); robots(!live); pvBar(!live && S.preview);
     if (closed) { closeDlg(); closeDrawer(); closeDetail(); closeMenu(); app.innerHTML = soonView(); return; }
-    var tbl = $('#tbl'), fsh = $('#fship'), so = shipOn(); if (tbl) tbl.textContent = 'Wholesale for repair shops · ' + (so ? 'Pickup or shipping' : 'Pickup only') + ' · San Antonio, TX'; if (fsh) fsh.textContent = 'Wholesale iPhone screens for repair shops. ' + (so ? 'Pickup in San Antonio or shipping across the US.' : 'Pickup only.');
+    var tbl = $('#tbl'), fsh = $('#fship'), so = shipOn(); if (tbl) tbl.innerHTML = '<span>Wholesale for repair shops</span><span>iPhone screens only</span><span>' + (so ? 'Pickup in San Antonio or shipping in the US' : 'Pickup in San Antonio') + '</span>'; if (fsh) fsh.textContent = 'Wholesale iPhone screens for repair shops. Screens only, so prices stay low. ' + (so ? 'Pickup in San Antonio or shipping across the US.' : 'Pickup only.');
     header();
     if (S.st === 'loading') { app.innerHTML = '<div class="w"><div class="grid" style="margin-top:30px">' + '<div class="skel"></div>'.repeat(4) + '</div></div>'; return; }
     if (S.st === 'nodb') { app.innerHTML = '<div class="w">' + state('Couldn’t load', 'Check your internet connection and reload the page.') + '</div>'; return; }
@@ -307,31 +294,42 @@
     return ' Buying tax-exempt? Upload your Texas Resale Certificate in <button class="link" data-a="view" data-v="account">your account</button>.';
   }
   function state(h, p, extra){ return '<div class="state"><h2>' + h + '</h2><p>' + p + '</p>' + (extra || '') + '</div>'; }
+  function qualRows(){
+    return [['oled', 'Soft OLED', 'Closest to the original. Thin, flexible panel.'], ['hard', 'Hard OLED', 'OLED color on a rigid panel. Costs less.'], ['incell', 'Incell LCD', 'LCD with touch built in. Lowest price.']].map(function(q){
+      var n = count(function(i){ return kind(i) === q[0]; });
+      return '<button class="qrow ' + q[0] + '" data-a="nav" data-v="' + q[0] + '"><span class="qt"><b>' + q[1] + '</b><small>' + q[2] + '</small></span><i>' + n + ' screen' + (n === 1 ? '' : 's') + '</i></button>';
+    }).join('');
+  }
   function homeView(){
-    var c = cfg(), h = '', L = list();
+    var c = cfg(), h = '', L = list(), so = shipOn(), cp = num(c.cardPct);
     if (approved()) {
       var open = S.orders.filter(function(o){ return ['new','confirmed','ready'].indexOf(o.status) > -1; }).length;
-      h += '<section class="welcome"><div class="w"><div><h1>' + esc(S.me.shop || 'Welcome back') + '</h1><p>' + (exempt() ? 'Tax-exempt account' : 'Sales tax ' + num(c.taxRate) + '% · upload a resale certificate to buy tax-exempt') + '</p></div><div class="st"><div><b>' + L.filter(function(i){ return i.avail > 0; }).length + '</b><span>Screens in stock</span></div><div><b>' + open + '</b><span>Open orders</span></div><div><button class="btn" data-a="nav" data-v="quick">Quick order</button></div></div></div></section>';
+      h += '<section class="welcome"><div class="w"><div><h1>' + esc(S.me.shop || 'Welcome back') + '</h1><p>' + (exempt() ? 'Tax-exempt account' : 'Sales tax ' + num(c.taxRate) + '%. Upload a resale certificate to buy tax-exempt.') + '</p></div><div class="st"><div><b>' + L.filter(function(i){ return i.avail > 0; }).length + '</b><span>Screens in stock</span></div><div><b>' + open + '</b><span>Open orders</span></div><div><button class="btn" data-a="nav" data-v="quick">Quick order</button></div></div></div></section>';
     } else {
-      h += '<section class="hero"><div class="w"><div><h1>Wholesale iPhone screens for repair shops.</h1><p>Aftermarket Soft OLED, Hard OLED and Incell screens for iPhone X to 17, stocked in San Antonio. Most in-stock orders are ready the same day.</p><div class="cta">' + (S.st === 'in' ? '' : '<button class="btn" data-a="auth" data-v="apply">Create wholesale account</button>') + '<button class="btn ghost" data-a="nav" data-v="all">Browse screens</button></div></div>' +
-        '<div class="trust"><div>' + ICON.pick + '<b>Same-day pickup</b><span>On in-stock orders placed during open hours.</span></div><div>' + ICON.test + '<b>Test before you pay</b><span>Check every screen at the counter.</span></div><div>' + ICON.shield + '<b>' + num(c.warrantyDays) + '-day warranty</b><span>On every screen, for defects.</span></div><div>' + ICON.tag + '<b>Tax-exempt</b><span>With your Texas resale certificate.</span></div></div></div></section>';
+      h += '<section class="hero"><div class="w"><div><h1>iPhone screens only. That’s how we keep prices low.</h1><p>We put all our buying into iPhone screens. That gets us a better price, and we pass it on to your shop. Soft OLED, Hard OLED and Incell for iPhone X to 17, in stock in San Antonio. Batteries and more parts are coming.</p><div class="cta">' + (S.st === 'in' ? '' : '<button class="btn" data-a="auth" data-v="apply">Open a wholesale account</button>') + '<button class="btn ghost" data-a="nav" data-v="all">Shop screens</button></div></div>' +
+        '<div class="qpick"><h2>Pick a screen quality</h2>' + qualRows() + '<div class="foot">' + (S.st === 'in' ? 'Prices show once your shop is approved.' : 'Sign in with an approved shop account to see prices.') + '</div></div></div></section>';
     }
     var ser = seriesList();
-    h += '<section class="sec"><div class="w"><div class="shead"><h2>Shop by model</h2><button class="more" data-a="nav" data-v="all">All screens ›</button></div>' +
-      (ser.length ? '<div class="series">' + ser.map(function(g){ return '<div class="box"><h3>iPhone ' + esc(g.s) + ' series</h3>' + g.models.map(function(m){ return '<button data-a="model" data-v="' + esc(m) + '"><span>' + esc(m) + '</span><i>' + g.by[m] + '</i></button>'; }).join('') + '</div>'; }).join('') + '</div>' : '<div class="empty" style="padding:30px"><p>Screens are being added. Check back soon.</p></div>') + '</div></section>';
-    h += '<section class="sec"><div class="w"><div class="shead"><h2>Shop by quality</h2></div><div class="quals">' +
-      '<button class="qual" data-a="nav" data-v="oled"><div><h3>Soft OLED</h3><p>Flexible OLED panel. Thin, bright, deep blacks.</p></div><span class="go">' + count(function(i){ return kind(i) === 'oled'; }) + ' screens ›</span></button>' +
-      '<button class="qual" data-a="nav" data-v="hard"><div><h3>Hard OLED</h3><p>Rigid OLED panel. Real OLED color for less.</p></div><span class="go">' + count(function(i){ return kind(i) === 'hard'; }) + ' screens ›</span></button>' +
-      '<button class="qual" data-a="nav" data-v="incell"><div><h3>Incell LCD</h3><p>LCD with built-in touch. The budget repair option.</p></div><span class="go">' + count(function(i){ return kind(i) === 'incell'; }) + ' screens ›</span></button></div></div></section>';
+    h += '<section class="sec"><div class="w"><div class="shead"><h2>Shop by model</h2><button class="more" data-a="nav" data-v="all">See all screens</button></div>' +
+      (ser.length ? '<div class="series">' + ser.map(function(g){ return '<div class="box"><h3>iPhone ' + esc(g.s) + '</h3>' + g.models.map(function(m){ return '<button data-a="model" data-v="' + esc(m) + '"><span>' + esc(m) + '</span><i>' + g.by[m] + '</i></button>'; }).join('') + '</div>'; }).join('') + '</div>' : '<div class="empty" style="padding:30px"><p>Screens are being added. Check back soon.</p></div>') + '</div></section>';
     var top = L.filter(function(i){ return approved() ? i.avail > 0 : i.inStock; }).sort(function(a, b){ return mrank(a.model) - mrank(b.model) || KORDER[kind(a)] - KORDER[kind(b)]; }).slice(0, 8);
-    if (top.length) h += '<section class="sec"><div class="w"><div class="shead"><h2>In stock now</h2><button class="more" data-a="nav" data-v="all">View all ›</button></div><div class="grid">' + top.map(function(i){ return card(i, !approved()); }).join('') + '</div></div></section>';
-    if (!approved()) h += '<section class="sec"><div class="w"><div class="shead"><h2>How wholesale works</h2></div><div class="how"><div><span class="n">1</span><b>Create an account</b><span>Tell us about your shop. About a minute.</span></div><div><span class="n">2</span><b>Get approved</b><span>We usually check new shops within one business day.</span></div><div><span class="n">3</span><b>Order and pick up</b><span>Pay with Zelle, cash or card at pickup.</span></div></div></div></section>';
+    if (top.length) h += '<section class="sec"><div class="w"><div class="shead"><h2>In stock now</h2><button class="more" data-a="nav" data-v="all">See all</button></div><div class="grid">' + top.map(function(i){ return card(i, !approved()); }).join('') + '</div></div></section>';
+    h += '<section class="sec" id="soon"><div class="w"><div class="shead"><h2>More parts are coming</h2></div><div class="soonrow">' +
+      '<div class="soonbox"><h3>Batteries <span class="soontag">Coming soon</span></h3><p>iPhone batteries are next. Call or text <a href="' + telHref(c.phone) + '">' + esc(c.phone) + '</a> with the models you go through most.</p></div>' +
+      '<div class="soonbox"><h3>Other parts <span class="soontag">Coming soon</span></h3><p>We add one kind of part at a time so we can keep the price low on each. Tell us what your shop buys most, and it helps us pick what comes next.</p></div></div></div></section>';
     h += '<section class="sec" id="help"><div class="w"><div class="shead"><h2>Questions</h2></div><div class="faq">' + faqs().map(function(f){ return '<details><summary>' + esc(f[0]) + '</summary><p>' + f[1] + '</p></details>'; }).join('') + '</div></div></section>';
+    h += '<section class="counter" aria-label="Store info"><div class="w">' +
+      (approved() ? '<div><h3>Ordering</h3><p>Send your order online. We confirm stock and tell you when it’s ready' + (so ? ' or shipped' : '') + '.</p></div>' : '<div><h3>How to buy</h3><p>Open an account with your shop details. We check new shops within one business day. Then you see prices and order online.</p></div>') +
+      '<div><h3>' + (so ? 'Pickup or shipping' : 'Pickup') + '</h3><p>' + esc(c.pickup) + '</p><p>' + esc(c.hours) + '</p>' + (so ? '<p>We also ship anywhere in the US.</p>' : '') + '</div>' +
+      '<div><h3>Paying</h3><p>Cash, Zelle or card.' + (cp ? ' Card price is ' + cp + '% more, the same for credit and debit.' : '') + '</p><p>Tax-exempt with a Texas resale certificate.</p></div>' +
+      '<div><h3>Warranty</h3><p>' + num(c.warrantyDays) + ' days on defects, as store credit. Test every screen before you install it. <a href="terms.html#warranty">Warranty terms</a></p></div>' +
+      '</div></section>';
     return h;
   }
   function faqs(){
     var c = cfg(), t = tiers(), out = [
       ['Who can buy?', 'Repair shops and phone businesses. Create an account with your shop details. We usually review new shops within one business day.'],
+      ['Why only screens?', 'Buying only iPhone screens lets us buy in bigger volume, so we get a better price and keep yours low. Batteries are next, and more parts after that.'],
       ['Are these original Apple parts?', 'No. All screens are aftermarket parts, not made by Apple. After install, iPhone may show a message that it can’t verify the display. That’s normal for non-Apple screens.'],
       ['Soft OLED, Hard OLED or Incell?', 'Soft OLED is the closest to the original screen: thin, bright and flexible. Hard OLED has real OLED color and deep blacks, but the panel is rigid and a little thicker, and it costs less. Incell is an LCD with touch built in. It’s the budget option, and it isn’t as bright or sharp as OLED.'],
       shipOn() ? ['Do you ship?', 'Yes, anywhere in the US. Choose <b>Ship to me</b> in your cart to see live USPS, UPS and FedEx prices, and pick the one you want. We ship after your payment clears. Shipped orders to Texas are taxed, including shipping. Out of state, no Texas tax.'] : ['Do you ship?', 'Not right now. Orders are pickup only at ' + esc(c.pickup) + ', so you can test your screens at the counter.'],
@@ -394,7 +392,7 @@
     var s = stockOf(i, locked);
     if (locked) return S.st === 'in' ? '<span class="lockp dim">Price after approval</span>' : '<button class="lockp" data-a="auth" data-v="signin">Sign in for price</button>';
     var n = S.cart[i.id] || 0;
-    return priceHtml(i.price) + '<div class="buy">' + (n ? '<div class="qty"><button data-a="q" data-id="' + esc(i.id) + '" data-v="-1" aria-label="One less">−</button><b>' + n + '</b><button data-a="q" data-id="' + esc(i.id) + '" data-v="1" aria-label="One more"' + (n >= i.avail ? ' disabled' : '') + '>+</button></div><button class="add in" data-a="cart">In cart ›</button>'
+    return priceHtml(i.price) + '<div class="buy">' + (n ? '<div class="qty"><button data-a="q" data-id="' + esc(i.id) + '" data-v="-1" aria-label="One less">−</button><b>' + n + '</b><button data-a="q" data-id="' + esc(i.id) + '" data-v="1" aria-label="One more"' + (n >= i.avail ? ' disabled' : '') + '>+</button></div><button class="add in" data-a="cart">In cart</button>'
       : '<button class="add" data-a="q" data-id="' + esc(i.id) + '" data-v="1"' + (s.av <= 0 ? ' disabled' : '') + '>' + (s.av <= 0 ? 'Out of stock' : 'Add to cart') + '</button>') + '</div>';
   }
   function card(i, locked){
@@ -746,6 +744,7 @@
     else if (a === 'model') go({model:v, series:seriesOf(v), grade:'all', nav:'all'});
     else if (a === 'layout') go({layout:v, top:false, nav:S.navOn});
     else if (a === 'view') { if (v === 'orders' && !approved()) { if (S.st === 'in') toast('Orders open once your shop is approved'); else authBox('signin'); return; } if (v === 'account' && S.st !== 'in') { authBox('signin'); return; } closeDrawer(); go({view:v}); }
+    else if (a === 'soon') toast((v || 'More parts') + ' are coming soon. Call or text ' + cfg().phone + ' to ask.');
     else if (a === 'cart') openCart();
     else if (a === 'rates') getRates();
     else if (a === 'pay') { var po = S.orders.filter(function(x){ return x.id === b.getAttribute('data-id'); })[0]; if (po) payBox(po); }
