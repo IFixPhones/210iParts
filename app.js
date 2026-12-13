@@ -226,9 +226,9 @@
     else h = '<button class="hl" data-a="view" data-v="account">' + ICON.user + '<span class="t"><small>Waiting for approval</small><b>Account</b></span></button>';
     $('#hact').innerHTML = h;
     var on = function(v){ return S.navOn === v ? ' aria-current="true"' : ''; };
-    $('#nav').innerHTML = '<div class="w"><button class="all" data-a="mega" aria-expanded="' + !!S.megaOn + '"' + on('all') + '><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M2 4h12M2 8h12M2 12h12"/></svg>Shop by model ▾</button>' +
+    $('#nav').innerHTML = '<div class="w"><button class="all" data-a="mega" aria-expanded="' + !!S.megaOn + '"' + on('all') + '>Models<svg width="10" height="10" viewBox="0 0 10 10" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 3.5l3 3 3-3"/></svg></button>' +
       '<button class="mob" data-a="nav" data-v="all"' + on('all') + '>All screens</button><button data-a="nav" data-v="oled"' + on('oled') + '>Soft OLED</button><button data-a="nav" data-v="hard"' + on('hard') + '>Hard OLED</button><button data-a="nav" data-v="incell"' + on('incell') + '>Incell LCD</button><button data-a="nav" data-v="quick"' + on('quick') + '>Quick order</button>' +
-      '<button class="soonit" data-a="soon" data-v="Batteries">Batteries <em class="soontag">Coming soon</em></button><a class="push hlp" href="terms.html#warranty">Warranty</a><button class="hlp" data-a="nav" data-v="help"' + on('help') + '>Help</button></div>' +
+      '<button class="soonit" data-a="soon" data-v="Batteries">Batteries <em class="soontag">Coming soon</em></button><a class="hlp" href="terms.html#warranty">Warranty</a><button class="hlp" data-a="nav" data-v="help"' + on('help') + '>Help</button></div>' +
       '<div class="mega' + (S.megaOn ? ' on' : '') + '" id="mega"><div class="w">' + (seriesList().map(function(g){ return '<div><h5>iPhone ' + esc(g.s) + '</h5>' + g.models.map(function(m){ return '<button data-a="model" data-v="' + esc(m) + '">' + esc(m) + '</button>'; }).join('') + '</div>'; }).join('') || '<p class="hint">Screens are being added.</p>') +
       '<div><h5>Quality</h5><button data-a="nav" data-v="oled">Soft OLED</button><button data-a="nav" data-v="hard">Hard OLED</button><button data-a="nav" data-v="incell">Incell LCD</button><button data-a="nav" data-v="all">All screens</button></div></div></div>';
     var fp = $('#fpick'); if (fp) fp.textContent = c.pickup;
@@ -294,30 +294,30 @@
     return ' Buying tax-exempt? Upload your Texas Resale Certificate in <button class="link" data-a="view" data-v="account">your account</button>.';
   }
   function state(h, p, extra){ return '<div class="state"><h2>' + h + '</h2><p>' + p + '</p>' + (extra || '') + '</div>'; }
-  function qualRows(){
-    return [['oled', 'Soft OLED', 'Closest to the original. Thin, flexible panel.'], ['hard', 'Hard OLED', 'OLED color on a rigid panel. Costs less.'], ['incell', 'Incell LCD', 'LCD with touch built in. Lowest price.']].map(function(q){
+  function qualTiles(){
+    return [['oled', 'Soft OLED', 'Closest to the original. Thin, flexible panel.'], ['hard', 'Hard OLED', 'OLED color on a rigid panel, for less.'], ['incell', 'Incell LCD', 'LCD with touch built in. Our lowest price.']].map(function(q){
       var n = count(function(i){ return kind(i) === q[0]; });
-      return '<button class="qrow ' + q[0] + '" data-a="nav" data-v="' + q[0] + '"><span class="qt"><b>' + q[1] + '</b><small>' + q[2] + '</small></span><i>' + n + ' screen' + (n === 1 ? '' : 's') + '</i></button>';
+      return '<button class="qual ' + q[0] + '" data-a="nav" data-v="' + q[0] + '"><span class="bar"></span><span class="qh">' + q[1] + '</span><span class="qd">' + q[2] + '</span><span class="n">' + n + ' screen' + (n === 1 ? '' : 's') + '</span><span class="go">Shop ' + q[1] + '</span></button>';
     }).join('');
   }
   function homeView(){
     var c = cfg(), h = '', L = list(), so = shipOn(), cp = num(c.cardPct);
     if (approved()) {
       var open = S.orders.filter(function(o){ return ['new','confirmed','ready'].indexOf(o.status) > -1; }).length;
-      h += '<section class="welcome"><div class="w"><div><h1>' + esc(S.me.shop || 'Welcome back') + '</h1><p>' + (exempt() ? 'Tax-exempt account' : 'Sales tax ' + num(c.taxRate) + '%. Upload a resale certificate to buy tax-exempt.') + '</p></div><div class="st"><div><b>' + L.filter(function(i){ return i.avail > 0; }).length + '</b><span>Screens in stock</span></div><div><b>' + open + '</b><span>Open orders</span></div><div><button class="btn" data-a="nav" data-v="quick">Quick order</button></div></div></div></section>';
+      h += '<section class="welcome"><div class="w"><div><h1>' + esc(S.me.shop || 'Welcome back') + '</h1><p>' + (exempt() ? 'Tax-exempt account.' : 'Sales tax ' + num(c.taxRate) + '%. Upload a resale certificate to buy tax-exempt.') + '</p></div><div class="st"><div><b>' + L.filter(function(i){ return i.avail > 0; }).length + '</b><span>Screens in stock</span></div><div><b>' + open + '</b><span>Open orders</span></div><div><button class="btn" data-a="nav" data-v="quick">Quick order</button></div></div></div></section>';
     } else {
-      h += '<section class="hero"><div class="w"><div><h1>iPhone screens only. That’s how we keep prices low.</h1><p>We put all our buying into iPhone screens. That gets us a better price, and we pass it on to your shop. Soft OLED, Hard OLED and Incell for iPhone X to 17, in stock in San Antonio. Batteries and more parts are coming.</p><div class="cta">' + (S.st === 'in' ? '' : '<button class="btn" data-a="auth" data-v="apply">Open a wholesale account</button>') + '<button class="btn ghost" data-a="nav" data-v="all">Shop screens</button></div></div>' +
-        '<div class="qpick"><h2>Pick a screen quality</h2>' + qualRows() + '<div class="foot">' + (S.st === 'in' ? 'Prices show once your shop is approved.' : 'Sign in with an approved shop account to see prices.') + '</div></div></div></section>';
+      h += '<section class="hero"><div class="w"><h1>Just screens.<br>Lower prices.</h1><p class="lead">We focus on iPhone screens only, so we buy in bigger volume and your shop pays less. <b>Batteries and more parts are coming soon.</b></p><div class="cta"><button class="btn" data-a="nav" data-v="all">Shop screens</button>' + (S.st === 'in' ? '' : '<button class="btn ghost" data-a="auth" data-v="apply">Open a wholesale account</button>') + '</div><p class="fine">' + (S.st === 'in' ? 'Prices show once your shop is approved.' : 'Wholesale for repair shops. Sign in to see prices.') + '</p></div></section>';
     }
+    h += '<section' + (approved() ? ' class="sec"' : '') + '><div class="w"><div class="quals">' + qualTiles() + '</div></div></section>';
     var ser = seriesList();
-    h += '<section class="sec"><div class="w"><div class="shead"><h2>Shop by model</h2><button class="more" data-a="nav" data-v="all">See all screens</button></div>' +
+    h += '<section class="sec grey"><div class="w"><div class="shead"><h2>Shop by model. <span>Every screen, by iPhone.</span></h2><button class="more" data-a="nav" data-v="all">See all screens</button></div>' +
       (ser.length ? '<div class="series">' + ser.map(function(g){ return '<div class="box"><h3>iPhone ' + esc(g.s) + '</h3>' + g.models.map(function(m){ return '<button data-a="model" data-v="' + esc(m) + '"><span>' + esc(m) + '</span><i>' + g.by[m] + '</i></button>'; }).join('') + '</div>'; }).join('') + '</div>' : '<div class="empty" style="padding:30px"><p>Screens are being added. Check back soon.</p></div>') + '</div></section>';
     var top = L.filter(function(i){ return approved() ? i.avail > 0 : i.inStock; }).sort(function(a, b){ return mrank(a.model) - mrank(b.model) || KORDER[kind(a)] - KORDER[kind(b)]; }).slice(0, 8);
-    if (top.length) h += '<section class="sec"><div class="w"><div class="shead"><h2>In stock now</h2><button class="more" data-a="nav" data-v="all">See all</button></div><div class="grid">' + top.map(function(i){ return card(i, !approved()); }).join('') + '</div></div></section>';
-    h += '<section class="sec" id="soon"><div class="w"><div class="shead"><h2>More parts are coming</h2></div><div class="soonrow">' +
-      '<div class="soonbox"><h3>Batteries <span class="soontag">Coming soon</span></h3><p>iPhone batteries are next. Call or text <a href="' + telHref(c.phone) + '">' + esc(c.phone) + '</a> with the models you go through most.</p></div>' +
-      '<div class="soonbox"><h3>Other parts <span class="soontag">Coming soon</span></h3><p>We add one kind of part at a time so we can keep the price low on each. Tell us what your shop buys most, and it helps us pick what comes next.</p></div></div></div></section>';
-    h += '<section class="sec" id="help"><div class="w"><div class="shead"><h2>Questions</h2></div><div class="faq">' + faqs().map(function(f){ return '<details><summary>' + esc(f[0]) + '</summary><p>' + f[1] + '</p></details>'; }).join('') + '</div></div></section>';
+    if (top.length) h += '<section class="sec"><div class="w"><div class="shead"><h2>In stock now. <span>Newest models first.</span></h2><button class="more" data-a="nav" data-v="all">See all</button></div><div class="grid">' + top.map(function(i){ return card(i, !approved()); }).join('') + '</div></div></section>';
+    h += '<section class="sec" id="soon"><div class="w"><div class="shead"><h2>More parts are coming. <span>One at a time, priced low.</span></h2></div><div class="soonrow">' +
+      '<div class="soonbox"><span class="soontag">Coming soon</span><h3>Batteries</h3><p>iPhone batteries are next. Call or text <a href="' + telHref(c.phone) + '">' + esc(c.phone) + '</a> with the models you go through most.</p></div>' +
+      '<div class="soonbox"><span class="soontag">Coming soon</span><h3>Other parts</h3><p>Tell us what your shop buys most. It helps us pick what we stock next.</p></div></div></div></section>';
+    h += '<section class="sec" id="help"><div class="w"><div class="shead"><h2>Questions.</h2></div><div class="faq">' + faqs().map(function(f){ return '<details><summary>' + esc(f[0]) + '</summary><p>' + f[1] + '</p></details>'; }).join('') + '</div></div></section>';
     h += '<section class="counter" aria-label="Store info"><div class="w">' +
       (approved() ? '<div><h3>Ordering</h3><p>Send your order online. We confirm stock and tell you when it’s ready' + (so ? ' or shipped' : '') + '.</p></div>' : '<div><h3>How to buy</h3><p>Open an account with your shop details. We check new shops within one business day. Then you see prices and order online.</p></div>') +
       '<div><h3>' + (so ? 'Pickup or shipping' : 'Pickup') + '</h3><p>' + esc(c.pickup) + '</p><p>' + esc(c.hours) + '</p>' + (so ? '<p>We also ship anywhere in the US.</p>' : '') + '</div>' +
