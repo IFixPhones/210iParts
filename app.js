@@ -80,7 +80,7 @@
   /* ---------- shipping and online payment (both off until they're set up in Tickets) ---------- */
   function fnLink(){ var u = String(cfg().fn || ''); return /^https:\/\/[a-z0-9-]+(\.[a-z0-9-]+)*\.twil\.io\/[A-Za-z0-9\/_-]*$/i.test(u) ? u : ''; }
   function shipOn(){ return cfg().shipOn === true && !!fnLink(); }
-  function payOn(){ var c = cfg(); return c.payOn === true && !!fnLink() && /^[A-Za-z0-9-]{6,80}$/.test(String(c.sqApp || '')) && /^[A-Za-z0-9]{6,40}$/.test(String(c.sqLoc || '')); }
+  function payOn(){ var c = cfg(); return c.payOn === true && !!fnLink() && /^[A-Za-z0-9_-]{6,80}$/.test(String(c.sqApp || '')) && /^[A-Za-z0-9_-]{6,40}$/.test(String(c.sqLoc || '')); }
   function acTok(){ try { return firebase.appCheck ? firebase.appCheck().getToken().then(function(r){ return (r && r.token) || ''; }, function(){ return ''; }) : Promise.resolve(''); } catch(e) { return Promise.resolve(''); } }
   function callFn(action, data){
     if (!fnLink() || !S.user) return Promise.reject(new Error('This isn’t available right now. Call ' + cfg().phone + '.'));
