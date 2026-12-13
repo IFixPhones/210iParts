@@ -3,7 +3,7 @@
   var FB_CONFIG = {apiKey:"AIzaSyADty-4Af9uDsTSY5MDUr0pfDlSF3HS9DI", authDomain:"ifixphones-ca10e.firebaseapp.com", projectId:"ifixphones-ca10e", storageBucket:"ifixphones-ca10e.firebasestorage.app", messagingSenderId:"230387153893", appId:"1:230387153893:web:ddbdac71ff0b1c56284d0c"};
   var RECAPTCHA_KEY = '6LdHexcuAAAAADCVpbaYhNkujz-cz2o-S3rcdp7C';
   var PO_TOKEN = 'a5kkcfdzh96mzd9vvq56cof48ncp38', PO_USER = 'uku53twtd8174esng6mszeyofke9kh';
-  var DEF = {name:'210 iParts', phone:'(210) 773-3548', pickup:'9055 Marbach Rd, Suite 105, San Antonio, TX 78245', hours:'Mon–Sat 10am–8pm · Sun 12–6pm', brand:'', warrantyDays:30,
+  var DEF = {name:'iFixPhones', phone:'(210) 773-3548', pickup:'9055 Marbach Rd, Suite 105, San Antonio, TX 78245', hours:'Mon–Sat 10am–8pm · Sun 12–6pm', brand:'', warrantyDays:30,
     warranty:'30-day warranty on every screen for defects: no image, no touch, dead pixels or flicker that shows up in normal use. Not covered: cracks, pressure marks, lines or spots from damage, water damage, bent or torn flex cables, or a screen damaged during or after install. A covered screen gets store credit for what you paid. No swaps, no cash or card refunds. Test every screen before you install it.',
     tiers:[], cardPct:3, taxRate:8.25, seller:'UBRINGIFIX INC'};
   var S = {st:'loading', view:'home', grade:'all', series:'all', model:'', stockOnly:false, sort:'model', layout:'grid', q:'', cart:{}, items:[], pub:[], pubSet:{}, set:{}, photos:{g:{}, i:{}}, orders:[], claims:[], me:null, cert:null, user:null, dlv:'pickup', shipTo:null, rates:null, rateSvc:'', ratesKey:'', ratesBusy:false};
@@ -156,7 +156,7 @@
       '<div id="sq-wal" class="paywal" hidden><div id="sq-apay" class="apay" role="button" tabindex="0" aria-label="Pay with Apple Pay" hidden></div><div id="sq-gpay" hidden></div><div class="payor"><span>or pay with card</span></div></div>' +
       '<div id="sq-card" class="sqcard" aria-busy="true"><p class="hint">Loading secure card form…</p></div>' +
       '<button class="btn full paygo" id="pay-go" disabled>' + LOCK + ' Pay ' + money(d.card) + '</button><div class="err" id="pay-err" role="alert"></div>' +
-      '<div class="paysq">' + LOCK + '<span>Payments are processed by <b>Square</b>. Your card details go straight to Square, never to 210 iParts.</span></div>' +
+      '<div class="paysq">' + LOCK + '<span>Payments are processed by <b>Square</b>. Your card details go straight to Square, never to iFixPhones.</span></div>' +
       (c.zelle ? '<p class="hint" style="text-align:center;margin-top:10px">Rather pay the cash price? Zelle <b>' + money(d.due) + '</b> to ' + esc(c.zelle) + ' with <b>' + esc(o.code) + '</b> in the memo.</p>' : '') + '</div>';
     document.body.appendChild(el);
     var err = $('#pay-err', el), go = $('#pay-go', el), goTxt = go.innerHTML;
@@ -173,7 +173,7 @@
         if (j.saved === false) firebase.firestore().doc('wsorders/' + o.id).update({payClaim:{id:String(j.paymentId), m:'card', at:Date.now()}}).catch(function(){});
         busy = false; closeDlg(); cleanup();
         toast('Paid ' + money(j.amount) + '. Thank you!');
-        push('210 iParts paid online ' + o.code, ((S.me || {}).shop || '') + ' · ' + money(j.amount) + ' · ' + label);
+        push('Wholesale paid online ' + o.code, ((S.me || {}).shop || '') + ' · ' + money(j.amount) + ' · ' + label);
       }).catch(function(e){
         busy = false; go.innerHTML = goTxt;
         if (e && e.cancel) { go.disabled = !card; return; }
@@ -185,7 +185,7 @@
     loadSquare().then(function(){
       var sq = window.Square.payments(c.sqApp, c.sqLoc);
       // wallets show only where the phone or browser supports them; nothing breaks if they don't
-      try { var req = sq.paymentRequest({countryCode:'US', currencyCode:'USD', total:{amount:d.card.toFixed(2), label:'210 iParts'}});
+      try { var req = sq.paymentRequest({countryCode:'US', currencyCode:'USD', total:{amount:d.card.toFixed(2), label:'iFixPhones'}});
       sq.applePay(req).then(function(ap){ wallets.push(ap); var b = $('#sq-apay', el); b.hidden = false; $('#sq-wal', el).hidden = false;
         var go2 = function(){ pay(function(){ return ap.tokenize(); }, 'Apple Pay'); }; b.addEventListener('click', go2); b.addEventListener('keydown', function(e){ if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); go2(); } }); }).catch(function(){});
       sq.googlePay(req).then(function(gp){ wallets.push(gp); var b = $('#sq-gpay', el); b.hidden = false; $('#sq-wal', el).hidden = false;
@@ -240,7 +240,7 @@
   function openMenu(){
     closeMenu();
     var el = document.createElement('div'); el.className = 'mdrawer'; menu = el;
-    el.innerHTML = '<div class="sc" data-close></div><nav class="pn" aria-label="Menu"><div style="display:flex;justify-content:space-between;align-items:center"><span class="logo"><b>210</b><i>i</i><span>Parts</span></span><button class="x" data-close aria-label="Close">×</button></div>' +
+    el.innerHTML = '<div class="sc" data-close></div><nav class="pn" aria-label="Menu"><div style="display:flex;justify-content:space-between;align-items:center"><span class="logo"><b>iFixPhones</b><span>Wholesale</span></span><button class="x" data-close aria-label="Close">×</button></div>' +
       '<h2 class="mh">Shop</h2><button class="it" data-a="nav" data-v="all">All iPhone screens</button><button class="it" data-a="nav" data-v="oled">Soft OLED</button><button class="it" data-a="nav" data-v="hard">Hard OLED</button><button class="it" data-a="nav" data-v="incell">Incell LCD</button><button class="it" data-a="nav" data-v="quick">Quick order</button><span class="it off">Batteries <span class="soontag">Coming soon</span></span>' +
       seriesList().map(function(g){ return '<h2 class="mh">iPhone ' + esc(g.s) + '</h2>' + g.models.map(function(m){ return '<button class="it" data-a="model" data-v="' + esc(m) + '">' + esc(m) + '</button>'; }).join(''); }).join('') +
       '<h2 class="mh">Help</h2><a class="it" href="terms.html#warranty">Warranty</a><a class="it" href="terms.html">Terms of sale</a><button class="it" data-a="nav" data-v="help">Questions</button><a class="it" href="' + telHref(cfg().phone) + '">Call ' + esc(cfg().phone) + '</a></nav>';
@@ -266,7 +266,7 @@
   }
   function isLive(){ return S.pubSet.live === true; }
   function robots(no){ var m = document.querySelector('meta[name="robots"]'); if (no && !m) { m = document.createElement('meta'); m.name = 'robots'; m.content = 'noindex'; document.head.appendChild(m); } else if (!no && m) m.remove(); }
-  function soonView(){ var c = cfg(); return '<div class="soonw"><div class="logo"><b>210</b><i>i</i><span>Parts</span></div><h1>Opening soon</h1><p>Wholesale iPhone screens for repair shops in San Antonio.</p><p>Questions? Call or text <a href="' + telHref(c.phone) + '">' + esc(c.phone) + '</a>.</p></div>'; }
+  function soonView(){ var c = cfg(); return '<div class="soonw"><div class="logo"><b>iFixPhones</b><span>Wholesale</span></div><h1>Opening soon</h1><p>Wholesale iPhone screens for repair shops in San Antonio.</p><p>Questions? Call or text <a href="' + telHref(c.phone) + '">' + esc(c.phone) + '</a>.</p></div>'; }
   function pvBar(on){ var e = document.getElementById('pvbar'); if (on && !e) { e = document.createElement('div'); e.id = 'pvbar'; e.setAttribute('role', 'status'); e.innerHTML = '<b>Preview</b> Only you can see this. It’s closed to everyone else.'; document.body.appendChild(e); } else if (!on && e) e.remove(); }
   function render(){
     var app = $('#app'), live = isLive();
@@ -454,7 +454,7 @@
         '<div class="t"><span>' + (o.status === 'done' ? 'Paid' + (o.pay && o.pay.method ? ' · ' + esc(o.pay.method) + (o.pay.extra ? ' (card price)' : '') : '') : 'Total, cash or Zelle') + '</span><span>' + money(o.status === 'done' && o.pay ? o.pay.amount : tt.total) + '</span></div>' +
         payNote(o) +
         (o.priceNote ? '<p class="hint">' + esc(o.priceNote) + '</p>' : '') +
-        (o.shopNote ? '<p class="hint">Note from 210 iParts: ' + esc(o.shopNote) + '</p>' : '') +
+        (o.shopNote ? '<p class="hint">Note from iFixPhones: ' + esc(o.shopNote) + '</p>' : '') +
         cl.map(function(x){ return '<p class="hint">Warranty claim for ' + esc(x.model) + ': <b>' + esc({open:'We’re checking it', credit:'Store credit added', ok:'Store credit added', no:'Not covered'}[x.status] || x.status) + (x.credit ? ' · ' + money(x.credit) : '') + '</b>' + (x.reply ? '. ' + esc(x.reply) : '') + '</p>'; }).join('') +
         '<div class="ordacts">' + (o.status === 'new' ? '<button class="link" style="color:var(--red)" data-a="cancel" data-id="' + esc(o.id) + '">Cancel order</button>' : '') +
         '<button class="link" data-a="invoice" data-id="' + esc(o.id) + '">' + (o.status === 'done' ? 'Receipt' : 'Print order') + '</button>' +
@@ -466,8 +466,8 @@
     var c = cfg(), tt = o.final || o, me = S.me || {}, d = new Date(o.doneAt || o.createdAt);
     var rows = (tt.items || []).map(function(l){ return '<tr><td>' + esc(l.model) + ' · ' + esc(l.label) + '</td><td class="n">' + l.qty + '</td><td class="n">' + money(l.price) + '</td><td class="n">' + money(l.qty * l.price) + '</td></tr>'; }).join('');
     var tl = function(a, b, bold){ return '<tr' + (bold ? ' class="b"' : '') + '><td colspan="3">' + a + '</td><td class="n">' + b + '</td></tr>'; };
-    return '<!DOCTYPE html><html><head><meta charset="utf-8"><title>210 iParts ' + esc(o.code) + '</title><style>body{font-family:-apple-system,Helvetica,Arial,sans-serif;color:#111;max-width:720px;margin:30px auto;padding:0 18px}h1{font-size:26px;margin:0;letter-spacing:-.02em}.top{display:flex;justify-content:space-between;gap:20px;border-bottom:2px solid #111;padding-bottom:14px}.sub{color:#666;font-size:13px;line-height:1.5}table{width:100%;border-collapse:collapse;margin-top:18px;font-size:14px}th{text-align:left;font-size:11px;text-transform:uppercase;letter-spacing:.05em;color:#666;border-bottom:1px solid #ccc;padding:6px}td{padding:8px 6px;border-bottom:1px solid #eee}.n{text-align:right;white-space:nowrap}tr.b td{font-weight:700;font-size:16px;border-bottom:0}.fine{font-size:11.5px;color:#666;line-height:1.5;margin-top:22px}.sig{margin-top:28px;display:flex;gap:30px}.sig div{flex:1;border-top:1px solid #888;padding-top:6px;font-size:11.5px;color:#666}</style></head><body>' +
-      '<div class="top"><div><h1>210 iParts</h1><div class="sub">' + esc(c.seller) + '<br>' + esc(c.pickup) + '<br>' + esc(c.phone) + '</div></div><div class="sub" style="text-align:right"><b style="color:#111;font-size:16px">' + (o.status === 'done' ? 'Receipt' : 'Order') + ' ' + esc(o.code) + '</b><br>' + dateStr(d) + '<br>' + esc(ST[o.status] || o.status) + '</div></div>' +
+    return '<!DOCTYPE html><html><head><meta charset="utf-8"><title>iFixPhones wholesale ' + esc(o.code) + '</title><style>body{font-family:-apple-system,Helvetica,Arial,sans-serif;color:#111;max-width:720px;margin:30px auto;padding:0 18px}h1{font-size:26px;margin:0;letter-spacing:-.02em}.top{display:flex;justify-content:space-between;gap:20px;border-bottom:2px solid #111;padding-bottom:14px}.sub{color:#666;font-size:13px;line-height:1.5}table{width:100%;border-collapse:collapse;margin-top:18px;font-size:14px}th{text-align:left;font-size:11px;text-transform:uppercase;letter-spacing:.05em;color:#666;border-bottom:1px solid #ccc;padding:6px}td{padding:8px 6px;border-bottom:1px solid #eee}.n{text-align:right;white-space:nowrap}tr.b td{font-weight:700;font-size:16px;border-bottom:0}.fine{font-size:11.5px;color:#666;line-height:1.5;margin-top:22px}.sig{margin-top:28px;display:flex;gap:30px}.sig div{flex:1;border-top:1px solid #888;padding-top:6px;font-size:11.5px;color:#666}</style></head><body>' +
+      '<div class="top"><div><h1>iFixPhones</h1><div class="sub">' + esc(c.seller) + '<br>' + esc(c.pickup) + '<br>' + esc(c.phone) + '</div></div><div class="sub" style="text-align:right"><b style="color:#111;font-size:16px">' + (o.status === 'done' ? 'Receipt' : 'Order') + ' ' + esc(o.code) + '</b><br>' + dateStr(d) + '<br>' + esc(ST[o.status] || o.status) + '</div></div>' +
       '<div class="sub" style="margin-top:14px"><b style="color:#111">Sold to:</b> ' + esc(me.shop || o.shop) + ' · ' + esc(me.name || o.name) + ' · ' + esc(fmtPhone(me.phone || o.phone)) + (me.taxId ? ' · TX permit ' + esc(me.taxId) : '') + '</div>' +
       (isShip(o) ? '<div class="sub" style="margin-top:6px"><b style="color:#111">Ship to:</b> ' + esc([o.ship.to.name, o.ship.to.company, o.ship.to.street1, o.ship.to.street2, o.ship.to.city + ', ' + o.ship.to.state + ' ' + o.ship.to.zip].filter(Boolean).join(', ')) + (o.shipped && o.shipped.tracking ? ' · ' + esc(o.shipped.carrier) + ' ' + esc(o.shipped.tracking) : '') + '</div>' : '') +
       '<table><thead><tr><th>Product</th><th class="n">Qty</th><th class="n">Each</th><th class="n">Amount</th></tr></thead><tbody>' + rows +
@@ -600,7 +600,7 @@
       o.ship = {m:'ship', to:to, svc:String(rt.svc).slice(0, 60), svcName:String(rt.name).slice(0, 60), carrier:String(rt.carrier).slice(0, 30), days:num(rt.days), fee:r2(rt.price)}; o.shipFee = T.shipFee; }
     else if (shipOn()) { o.ship = {m:'pickup'}; o.shipFee = 0; }
     firebase.firestore().collection('wsorders').add(o).then(function(){
-      push('New 210 iParts order ' + code, (me.shop || '') + ' · ' + items.reduce(function(a, l){ return a + l.qty; }, 0) + ' screens · ' + money(T.total) + '\n' + items.map(function(l){ return l.qty + '× ' + l.model + ' ' + l.label; }).join('\n'));
+      push('New wholesale order ' + code, (me.shop || '') + ' · ' + items.reduce(function(a, l){ return a + l.qty; }, 0) + ' screens · ' + money(T.total) + '\n' + items.map(function(l){ return l.qty + '× ' + l.model + ' ' + l.label; }).join('\n'));
       S.cart = {}; S.note = ''; S.rates = null; S.rateSvc = ''; saveCart(); closeDrawer(); go({view:'orders'}); toast(sh ? 'Order sent. We’ll confirm stock, then you can pay.' : 'Order sent. We’ll let you know when it’s ready.');
     }).catch(function(e){ btn.disabled = false; btn.textContent = 'Place order'; err.textContent = /permission/.test(e && e.code) ? 'Your account can’t order right now. Call ' + cfg().phone + '.' : 'Couldn’t send. Check your connection and try again.'; });
   }
@@ -641,7 +641,7 @@
       if (!$('#cl-ok', el).checked) { err.textContent = 'Tick the box to confirm there’s no physical damage.'; return; }
       b.disabled = true; b.textContent = 'Sending…';
       var doc = {uid:S.user.uid, shop:String((S.me || {}).shop || '').slice(0, 80), orderId:o.id, code:o.code, itemId:it.id, model:it.model, label:it.label, why:why.slice(0, 400), img:ph, status:'open', createdAt:Date.now()};
-      firebase.firestore().collection('wsclaims').add(doc).then(function(){ closeDlg(); toast('Sent. Bring the screen in and we’ll test it.'); push('210 iParts warranty claim', doc.shop + ' · ' + doc.code + ' · ' + doc.model + ' ' + doc.label + '\n' + doc.why); })
+      firebase.firestore().collection('wsclaims').add(doc).then(function(){ closeDlg(); toast('Sent. Bring the screen in and we’ll test it.'); push('Wholesale warranty claim', doc.shop + ' · ' + doc.code + ' · ' + doc.model + ' ' + doc.label + '\n' + doc.why); })
         .catch(function(){ b.disabled = false; b.textContent = 'Send report'; err.textContent = 'Couldn’t send. Try again, or call ' + cfg().phone + '.'; });
     });
   }
@@ -686,7 +686,7 @@
       '<div class="field"><label for="ap-tax">Texas sales tax permit # (optional)</label><input id="ap-tax" maxlength="30" inputmode="numeric"></div>' +
       (existing ? '' : '<div class="field"><label for="em">Email</label><input id="em" type="email" autocomplete="email"></div><div class="field"><label for="pw">Create a password (8+ characters)</label><input id="pw" type="password" autocomplete="new-password"></div>') +
       '<p class="hint">Buying tax-exempt? After you sign up, upload a signed Texas Resale Certificate (Form 01-339) in your account. Until then, ' + num(cfg().taxRate) + '% sales tax is added.</p>' +
-      '<label class="chk"><input type="checkbox" id="ap-ok"><span>I run a repair or phone business. I agree to the <a href="terms.html" target="_blank">terms, warranty and privacy notice</a>, and to calls or texts from 210 iParts about my account and orders.</span></label>' +
+      '<label class="chk"><input type="checkbox" id="ap-ok"><span>I run a repair or phone business. I agree to the <a href="terms.html" target="_blank">terms, warranty and privacy notice</a>, and to calls or texts from iFixPhones about my account and orders.</span></label>' +
       '<button class="btn full" style="margin-top:12px" data-a="' + (existing ? 'finish' : 'apply') + '">Create account</button><div class="err" id="err" role="alert"></div>';
   }
   function val(id){ var e = document.getElementById(id); return e ? e.value.trim() : ''; }
@@ -703,7 +703,7 @@
   function writeApp(u, o){
     var doc = {shop:o.shop.slice(0,80), name:o.name.slice(0,60), phone:fmtPhone(o.phone).slice(0,20), address:o.address.slice(0,100), city:o.city.slice(0,60), zip:o.zip.slice(0,10), taxId:digits(o.taxId).slice(0,11), email:String(u.email || '').slice(0,100), status:'pending', taxExempt:false, createdAt:Date.now(), agreedAt:Date.now()};
     return firebase.firestore().doc('wholesalers/' + u.uid).set(doc).then(function(){
-      push('New 210 iParts account', doc.shop + ' · ' + doc.name + ' · ' + doc.phone + '\n' + doc.address + ', ' + doc.city + (doc.taxId ? '\nTax permit ' + doc.taxId : '\nNo tax permit') + '\nApprove it in Tickets → Wholesale');
+      push('New wholesale account', doc.shop + ' · ' + doc.name + ' · ' + doc.phone + '\n' + doc.address + ', ' + doc.city + (doc.taxId ? '\nTax permit ' + doc.taxId : '\nNo tax permit') + '\nApprove it in Tickets → Wholesale');
     });
   }
 
@@ -760,7 +760,7 @@
     else if (a === 'cancel') {
       if (!confirm('Cancel this order?')) return;
       var o3 = S.orders.filter(function(x){ return x.id === b.getAttribute('data-id'); })[0];
-      firebase.firestore().doc('wsorders/' + b.getAttribute('data-id')).update({status:'cancelled', cancelledAt:Date.now()}).then(function(){ toast('Order cancelled'); push('210 iParts order cancelled', (o3 && o3.code || '') + ' · ' + ((S.me || {}).shop || '')); }).catch(function(){ toast('Couldn’t cancel. It may already be confirmed. Call ' + cfg().phone + '.'); });
+      firebase.firestore().doc('wsorders/' + b.getAttribute('data-id')).update({status:'cancelled', cancelledAt:Date.now()}).then(function(){ toast('Order cancelled'); push('Wholesale order cancelled', (o3 && o3.code || '') + ' · ' + ((S.me || {}).shop || '')); }).catch(function(){ toast('Couldn’t cancel. It may already be confirmed. Call ' + cfg().phone + '.'); });
     }
   });
   document.addEventListener('change', function(e){
