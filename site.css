@@ -311,3 +311,23 @@ footer{background:#0f1012;color:#a9adb5;font-size:13px;margin-top:40px}
 .ropt span{flex:1;min-width:0}.ropt em{font-style:normal;font-weight:700;font-size:15px}
 .paybox{border-top:1px solid var(--line);margin-top:10px;padding-top:10px}
 .sqcard{margin:16px 0 4px;min-height:90px}
+/* checkout */
+.paydlg{max-width:440px}
+.payhd{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}
+.paysec{display:flex;align-items:center;gap:6px;color:#1e7d34;font-size:13px;font-weight:600;margin-bottom:4px}
+.paysum{margin-top:16px;background:var(--bg);border-radius:12px;padding:14px 16px;font-size:14px;color:var(--sub);display:grid;gap:6px}
+.paysum>div{display:flex;justify-content:space-between;gap:12px}
+.paysum .ok{color:#1e7d34}
+.paytot{border-top:1px solid var(--line);padding-top:10px;margin-top:4px;align-items:flex-end;color:var(--ink)}
+.paytot span{font-weight:600}.paytot small{display:block;font-weight:400;color:var(--sub);font-size:12px;margin-top:2px}
+.paytot b{font-size:24px;letter-spacing:-.02em}
+.paywal{margin-top:16px;display:grid;gap:10px}
+.paywal[hidden],.paywal [hidden]{display:none}
+.apay{-webkit-appearance:-apple-pay-button;-apple-pay-button-type:pay;-apple-pay-button-style:black;height:46px;border-radius:10px;cursor:pointer}
+#sq-gpay{height:46px}
+.payor{display:flex;align-items:center;gap:10px;color:var(--sub);font-size:13px;margin-top:4px}
+.payor:before,.payor:after{content:"";flex:1;height:1px;background:var(--line)}
+.sqcard{margin:14px 0 4px;min-height:90px}
+.paygo{display:flex;align-items:center;justify-content:center;gap:8px;height:50px;font-size:16px}
+.paysq{display:flex;gap:8px;align-items:flex-start;margin-top:14px;font-size:12.5px;color:var(--sub);line-height:1.45}
+.paysq svg{flex:none;margin-top:2px}

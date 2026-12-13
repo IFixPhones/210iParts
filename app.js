@@ -136,39 +136,66 @@
     sqLoad = new Promise(function(ok, no){ var sc = document.createElement('script'); sc.src = cfg().sqEnv === 'sandbox' ? 'https://sandbox.web.squarecdn.com/v1/square.js' : 'https://web.squarecdn.com/v1/square.js'; sc.onload = function(){ ok(); }; sc.onerror = function(){ sqLoad = null; no(new Error('Couldn’t load the card form. Check your internet and try again.')); }; document.head.appendChild(sc); });
     return sqLoad;
   }
+  var LOCK = '<svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 2a5 5 0 0 0-5 5v3H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8a2 2 0 0 0-2-2h-1V7a5 5 0 0 0-5-5zm-3 8V7a3 3 0 0 1 6 0v3H9z"/></svg>';
+  var SQ_STYLE = {
+    '.input-container': {borderColor:'#cfd3d8', borderRadius:'10px', borderWidth:'1.5px'},
+    '.input-container.is-focus': {borderColor:'#0a66d8'},
+    '.input-container.is-error': {borderColor:'#c9302c'},
+    '.message-text': {color:'#6e6e73'}, '.message-icon': {color:'#6e6e73'},
+    '.message-text.is-error': {color:'#c9302c'}, '.message-icon.is-error': {color:'#c9302c'},
+    input: {fontSize:'16px', color:'#1d1d1f'}, 'input::placeholder': {color:'#8e8e93'}
+  };
   function payBox(o){
     closeDlg();
-    var c = cfg(), d = dueOf(o), me = S.me || {}, el = document.createElement('div'), card = null, busy = false; dlg = el; el.className = 'scrim center';
-    el.innerHTML = '<div class="dlg" role="dialog" aria-modal="true" aria-labelledby="pay-h"><div style="display:flex;justify-content:space-between;align-items:center"><h2 id="pay-h">Pay for order ' + esc(o.code) + '</h2><button class="x" data-close aria-label="Close">×</button></div>' +
-      '<div class="tot" style="margin-top:12px">' + (d.credit ? '<div class="ok"><span>Store credit used</span><span>' + money(-d.credit) + '</span></div>' : '') + '<div class="big"><span>Card price (credit or debit)</span><span>' + money(d.card) + '</span></div></div>' +
-      '<div id="sq-card" class="sqcard" aria-busy="true"><p class="hint">Loading the card form…</p></div>' +
-      '<button class="btn full" id="pay-go" disabled>Pay ' + money(d.card) + '</button><div class="err" id="pay-err" role="alert"></div>' +
-      '<p class="hint">🔒 Secured by Square. We never see or store your card number.' + (c.zelle ? ' Rather pay the cash price? Zelle <b>' + money(d.due) + '</b> to ' + esc(c.zelle) + ' with <b>' + esc(o.code) + '</b> in the memo.' : '') + '</p></div>';
+    var c = cfg(), d = dueOf(o), f = o.final || {}, me = S.me || {}, el = document.createElement('div'), card = null, wallets = [], busy = false; dlg = el; el.className = 'scrim center';
+    var items = (f.items || []).map(function(l){ return '<div><span>' + num(l.qty) + ' × ' + esc(l.model) + ' · ' + esc(l.label || '') + '</span></div>'; }).join('');
+    el.innerHTML = '<div class="dlg paydlg" role="dialog" aria-modal="true" aria-labelledby="pay-h">' +
+      '<div class="payhd"><div><div class="paysec">' + LOCK + ' Secure checkout</div><h2 id="pay-h">Order ' + esc(o.code) + '</h2></div><button class="x" data-close aria-label="Close">×</button></div>' +
+      '<div class="paysum">' + items + (num(f.shipFee) ? '<div><span>Shipping' + (isShip(o) ? ' · ' + esc(o.ship.carrier) + ' ' + esc(o.ship.svcName) : '') + '</span></div>' : '') + (d.credit ? '<div class="ok"><span>Store credit used</span><span>' + money(-d.credit) + '</span></div>' : '') +
+        '<div class="paytot"><span>Total<small>Card price, credit or debit. Tax included.</small></span><b>' + money(d.card) + '</b></div></div>' +
+      '<div id="sq-wal" class="paywal" hidden><div id="sq-apay" class="apay" role="button" tabindex="0" aria-label="Pay with Apple Pay" hidden></div><div id="sq-gpay" hidden></div><div class="payor"><span>or pay with card</span></div></div>' +
+      '<div id="sq-card" class="sqcard" aria-busy="true"><p class="hint">Loading secure card form…</p></div>' +
+      '<button class="btn full paygo" id="pay-go" disabled>' + LOCK + ' Pay ' + money(d.card) + '</button><div class="err" id="pay-err" role="alert"></div>' +
+      '<div class="paysq">' + LOCK + '<span>Payments are processed by <b>Square</b>. Your card details go straight to Square, never to 210 iParts.</span></div>' +
+      (c.zelle ? '<p class="hint" style="text-align:center;margin-top:10px">Rather pay the cash price? Zelle <b>' + money(d.due) + '</b> to ' + esc(c.zelle) + ' with <b>' + esc(o.code) + '</b> in the memo.</p>' : '') + '</div>';
     document.body.appendChild(el);
-    var err = $('#pay-err', el), go = $('#pay-go', el);
-    el.addEventListener('click', function(e){ if (!busy && (e.target === el || e.target.closest('[data-close]'))) { closeDlg(); if (card) try { card.destroy(); } catch(x) {} } });
-    loadSquare().then(function(){
-      var pay = window.Square.payments(c.sqApp, c.sqLoc);
-      return pay.card().then(function(cd){ card = cd; $('#sq-card', el).innerHTML = ''; return cd.attach('#sq-card'); });
-    }).then(function(){ $('#sq-card', el).removeAttribute('aria-busy'); go.disabled = false; }, function(e){ $('#sq-card', el).innerHTML = ''; err.textContent = (e && e.message && /internet/.test(e.message)) ? e.message : 'The card form didn’t load. Try again, or call ' + c.phone + '.'; });
-    go.addEventListener('click', function(){
-      if (!card || busy) return;
+    var err = $('#pay-err', el), go = $('#pay-go', el), goTxt = go.innerHTML;
+    function cleanup(){ try { if (card) card.destroy(); } catch(x) {} wallets.forEach(function(w){ try { w.destroy(); } catch(x) {} }); }
+    el.addEventListener('click', function(e){ if (!busy && (e.target === el || e.target.closest('[data-close]'))) { closeDlg(); cleanup(); } });
+    // one path for card, Apple Pay and Google Pay: token → our server → Square
+    function pay(getToken, label){
+      if (busy) return;
       busy = true; go.disabled = true; go.textContent = 'Paying…'; err.textContent = '';
-      var nm = String(me.name || '').trim().split(/\s+/);
-      card.tokenize({amount:d.card.toFixed(2), currencyCode:'USD', intent:'CHARGE', customerInitiated:true, sellerKeyedIn:false, billingContact:{givenName:nm[0] || '', familyName:nm.slice(1).join(' '), email:String(S.user.email || ''), countryCode:'US'}}).then(function(r){
-        if (!r || r.status !== 'OK') { var m = r && r.errors && r.errors[0] && r.errors[0].message; throw new Error(m ? 'Check your card details. ' + m : 'Check your card details and try again.'); }
+      getToken().then(function(r){
+        if (!r || r.status !== 'OK') { if (r && r.status === 'Cancel') { var x = new Error(''); x.cancel = true; throw x; } var m = r && r.errors && r.errors[0] && r.errors[0].message; throw new Error(m ? 'Check your card details. ' + m : 'Check your card details and try again.'); }
         return callFn('pay', {orderId:o.id, method:'card', source:r.token});
       }).then(function(j){
         if (j.saved === false) firebase.firestore().doc('wsorders/' + o.id).update({payClaim:{id:String(j.paymentId), m:'card', at:Date.now()}}).catch(function(){});
-        busy = false; closeDlg(); try { card.destroy(); } catch(x) {}
+        busy = false; closeDlg(); cleanup();
         toast('Paid ' + money(j.amount) + '. Thank you!');
-        push('210 iParts paid online ' + o.code, ((S.me || {}).shop || '') + ' · ' + money(j.amount) + ' by card');
+        push('210 iParts paid online ' + o.code, ((S.me || {}).shop || '') + ' · ' + money(j.amount) + ' · ' + label);
       }).catch(function(e){
-        busy = false; go.textContent = 'Pay ' + money(d.card);
+        busy = false; go.innerHTML = goTxt;
+        if (e && e.cancel) { go.disabled = !card; return; }
         var unsure = e && (e.unsure || e.net || e.status >= 500) && !/card details/.test(e.message || '');
         if (unsure) { go.disabled = true; err.textContent = 'We couldn’t confirm the payment. Please don’t pay again yet. Check My orders in a minute, or call ' + c.phone + '.'; return; }
-        go.disabled = false; err.textContent = (e && e.message) || 'The payment didn’t go through. Try again.';
+        go.disabled = !card; err.textContent = (e && e.message) || 'The payment didn’t go through. Try again.';
       });
+    }
+    loadSquare().then(function(){
+      var sq = window.Square.payments(c.sqApp, c.sqLoc);
+      // wallets show only where the phone or browser supports them; nothing breaks if they don't
+      try { var req = sq.paymentRequest({countryCode:'US', currencyCode:'USD', total:{amount:d.card.toFixed(2), label:'210 iParts'}});
+      sq.applePay(req).then(function(ap){ wallets.push(ap); var b = $('#sq-apay', el); b.hidden = false; $('#sq-wal', el).hidden = false;
+        var go2 = function(){ pay(function(){ return ap.tokenize(); }, 'Apple Pay'); }; b.addEventListener('click', go2); b.addEventListener('keydown', function(e){ if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); go2(); } }); }).catch(function(){});
+      sq.googlePay(req).then(function(gp){ wallets.push(gp); var b = $('#sq-gpay', el); b.hidden = false; $('#sq-wal', el).hidden = false;
+        return gp.attach('#sq-gpay', {buttonColor:'black', buttonSizeMode:'fill', buttonType:'pay'}).then(function(){ b.addEventListener('click', function(){ pay(function(){ return gp.tokenize(); }, 'Google Pay'); }); }); }).catch(function(){ var b = $('#sq-gpay', el); if (b) b.hidden = true; }); } catch(x) {}
+      return sq.card({style:SQ_STYLE}).then(function(cd){ card = cd; $('#sq-card', el).innerHTML = ''; return cd.attach('#sq-card'); });
+    }).then(function(){ $('#sq-card', el).removeAttribute('aria-busy'); go.disabled = false; }, function(e){ $('#sq-card', el).innerHTML = ''; err.textContent = (e && e.message && /internet/.test(e.message)) ? e.message : 'The card form didn’t load. Try again, or call ' + c.phone + '.'; });
+    go.addEventListener('click', function(){
+      if (!card) return;
+      var nm = String(me.name || '').trim().split(/\s+/);
+      pay(function(){ return card.tokenize({amount:d.card.toFixed(2), currencyCode:'USD', intent:'CHARGE', customerInitiated:true, sellerKeyedIn:false, billingContact:{givenName:nm[0] || '', familyName:nm.slice(1).join(' '), email:String(S.user.email || ''), countryCode:'US'}}); }, 'card');
     });
   }
   function priceHtml(v){ return '<div class="price">' + money(v) + '<small>cash / Zelle</small></div><div class="cprice">Card price ' + money(cardUnit(v)) + '</div>'; }
@@ -401,7 +428,7 @@
     if (o.final && o.final.due != null && !(d.due > 0)) return '<p class="readynote">Your store credit covers this order. Nothing to pay.</p>';
     var card = payOn() && d.card > 0;
     return '<div class="paybox">' + (o.payIssue ? '<p class="err" style="margin:0 0 8px">' + esc(o.payIssue) + '</p>' : '') + '<div class="ordl" style="color:var(--ink)"><span>Due' + (d.credit ? ' after ' + money(d.credit) + ' store credit' : '') + '</span><span><b>' + money(d.due) + '</b> cash price</span></div>' +
-      (card ? '<button class="btn full" data-a="pay" data-id="' + esc(o.id) + '" style="margin-top:8px">Pay ' + money(d.card) + ' by card</button>' : '') +
+      (card ? '<button class="btn full" data-a="pay" data-id="' + esc(o.id) + '" style="margin-top:8px">Pay ' + money(d.card) + ' by card</button><p class="hint" style="margin-top:6px;text-align:center">' + LOCK + ' Secure checkout, processed by Square</p>' : '') +
       (c.zelle ? '<p class="hint" style="margin-top:8px">' + (card ? 'Or ' : '') + 'Zelle ' + money(d.due) + ' to <b>' + esc(c.zelle) + '</b> with <b>' + esc(o.code) + '</b> in the memo. We mark it paid once we see it.</p>' : (card ? '' : '<p class="hint">Call ' + esc(c.phone) + ' to pay.</p>')) + '</div>';
   }
   function shipNote(o){
