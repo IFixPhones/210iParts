@@ -240,7 +240,7 @@
   function openMenu(){
     closeMenu();
     var el = document.createElement('div'); el.className = 'mdrawer'; menu = el;
-    el.innerHTML = '<div class="sc" data-close></div><nav class="pn" aria-label="Menu"><div style="display:flex;justify-content:space-between;align-items:center"><span class="logo"><b>iFixPhones</b><span>Wholesale</span></span><button class="x" data-close aria-label="Close">×</button></div>' +
+    el.innerHTML = '<div class="sc" data-close></div><nav class="pn" aria-label="Menu"><div style="display:flex;justify-content:space-between;align-items:center"><span class="logo"><b>iFixPhones</b> <span>Wholesale</span></span><button class="x" data-close aria-label="Close">×</button></div>' +
       '<h2 class="mh">Shop</h2><button class="it" data-a="nav" data-v="all">All iPhone screens</button><button class="it" data-a="nav" data-v="oled">Soft OLED</button><button class="it" data-a="nav" data-v="hard">Hard OLED</button><button class="it" data-a="nav" data-v="incell">Incell LCD</button><button class="it" data-a="nav" data-v="quick">Quick order</button><span class="it off">Batteries <span class="soontag">Coming soon</span></span>' +
       seriesList().map(function(g){ return '<h2 class="mh">iPhone ' + esc(g.s) + '</h2>' + g.models.map(function(m){ return '<button class="it" data-a="model" data-v="' + esc(m) + '">' + esc(m) + '</button>'; }).join(''); }).join('') +
       '<h2 class="mh">Help</h2><a class="it" href="terms.html#warranty">Warranty</a><a class="it" href="terms.html">Terms of sale</a><button class="it" data-a="nav" data-v="help">Questions</button><a class="it" href="' + telHref(cfg().phone) + '">Call ' + esc(cfg().phone) + '</a></nav>';
@@ -266,7 +266,7 @@
   }
   function isLive(){ return S.pubSet.live === true; }
   function robots(no){ var m = document.querySelector('meta[name="robots"]'); if (no && !m) { m = document.createElement('meta'); m.name = 'robots'; m.content = 'noindex'; document.head.appendChild(m); } else if (!no && m) m.remove(); }
-  function soonView(){ var c = cfg(); return '<div class="soonw"><div class="logo"><b>iFixPhones</b><span>Wholesale</span></div><h1>Opening soon</h1><p>Wholesale iPhone screens for repair shops in San Antonio.</p><p>Questions? Call or text <a href="' + telHref(c.phone) + '">' + esc(c.phone) + '</a>.</p></div>'; }
+  function soonView(){ var c = cfg(); return '<div class="soonw"><div class="logo"><b>iFixPhones</b> <span>Wholesale</span></div><h1>Opening soon</h1><p>Wholesale iPhone screens for repair shops in San Antonio.</p><p>Questions? Call or text <a href="' + telHref(c.phone) + '">' + esc(c.phone) + '</a>.</p></div>'; }
   function pvBar(on){ var e = document.getElementById('pvbar'); if (on && !e) { e = document.createElement('div'); e.id = 'pvbar'; e.setAttribute('role', 'status'); e.innerHTML = '<b>Preview</b> Only you can see this. It’s closed to everyone else.'; document.body.appendChild(e); } else if (!on && e) e.remove(); }
   function render(){
     var app = $('#app'), live = isLive();
