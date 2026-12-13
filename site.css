@@ -33,8 +33,11 @@ h1,h2,h3{font-weight:600;letter-spacing:-.022em}
 /* header */
 .hdr{position:sticky;top:0;z-index:30;background:rgba(255,255,255,.84);-webkit-backdrop-filter:saturate(180%) blur(20px);backdrop-filter:saturate(180%) blur(20px);border-bottom:1px solid rgba(0,0,0,.08)}
 .hdr>.w{display:flex;align-items:center;gap:22px;height:60px}
-.logo{display:flex;align-items:baseline;font-size:21px;font-weight:600;letter-spacing:-.03em;color:var(--ink);white-space:nowrap;line-height:1}
-.logo b,.logo i,.logo span{font-weight:600;font-style:normal}
+.logo{display:flex;align-items:baseline;font-size:21px;font-weight:400;letter-spacing:-.03em;color:var(--ink);white-space:nowrap;line-height:1}
+/* two-tone wordmark: 210 in black, iParts in grey */
+.logo b{font-weight:700;color:var(--ink)}
+.logo i,.logo span{font-weight:400;font-style:normal;color:var(--sub)}
+.logo i{margin-left:.2em}
 .logo:hover{text-decoration:none}
 .srch{flex:1;display:flex;align-items:center;max-width:440px;height:38px;margin:0 auto;border-radius:999px;background:var(--bg);overflow:hidden}
 .srch:focus-within{box-shadow:0 0 0 3px rgba(0,113,227,.3);background:#fff}
